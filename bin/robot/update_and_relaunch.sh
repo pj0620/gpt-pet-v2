@@ -30,6 +30,10 @@ if ! dpkg -s ros-humble-image-transport-plugins >/dev/null 2>&1; then
   sudo -n apt-get install -y -o Acquire::ForceIPv4=true ros-humble-image-transport-plugins
 fi
 
+# The Kinect is a model 1473: its tilt motor needs libfreenect >= 0.5.5 (patched for the Jetson) and
+# the audio firmware. Idempotent; see kinect_ros2/patches/README.md.
+bash "$SUBMODULE/patches/install_libfreenect_tilt.sh"
+
 # ROS's setup scripts read unset variables (AMENT_TRACE_SETUP_FILES...): source them without nounset
 set +u
 # shellcheck disable=SC1091
