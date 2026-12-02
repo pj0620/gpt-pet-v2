@@ -14,6 +14,8 @@ from gpt_pet.settings import (
     StreamableHttpMcpSettings,
     default_config_dir,
     load_settings,
+    local_override_path,
+    save_local_overrides,
 )
 
 EXPECTED_TOOLS = [
@@ -139,3 +141,19 @@ def test_tool_limits_keep_case_and_must_be_positive(tmp_path: Path) -> None:
     (tmp_path / "sim.ini").write_text(base + "[tool_limits]\nget_nav_status = 0\n", encoding="utf-8")
     with pytest.raises(ValidationError, match="tool_limits"):
         load_settings("sim", config_dir=tmp_path)
+
+
+def test_local_overrides_are_read_over_the_profile_and_written_by_the_portal(tmp_path: Path) -> None:
+    shutil.copy(default_config_dir() / "real.ini", tmp_path / "real.ini")
+    base = load_settings("real", config_dir=tmp_path)
+    assert local_override_path("real", tmp_path) == tmp_path / "real.local.ini"
+    path = save_local_overrides("brain", {"goal_delay_s": 0.0, "tick_delay_s": 2.5}, "real", tmp_path)
+    assert path == tmp_path / "real.local.ini"
+    merged = load_settings("real", config_dir=tmp_path)
+    assert (merged.brain.goal_delay_s, merged.brain.tick_delay_s) == (0.0, 2.5)
+    assert merged.brain.max_goals_per_run == base.brain.max_goals_per_run  # the rest still from real.ini
+    assert merged.mcp == base.mcp
+    save_local_overrides("brain", {"goal_delay_s": 15.0}, "real", tmp_path)  # merges, keeps tick_delay_s
+    again = load_settings("real", config_dir=tmp_path)
+    assert (again.brain.goal_delay_s, again.brain.tick_delay_s) == (15.0, 2.5)
+    assert load_settings("sim", config_dir=default_config_dir()).brain.goal_delay_s >= 0  # other profiles untouched

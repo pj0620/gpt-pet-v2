@@ -303,10 +303,40 @@ def read_ini(path: Path) -> dict[str, dict[str, str]]:
     return {section: dict(parser.items(section)) for section in parser.sections()}
 
 
+def local_override_path(profile: str | None = None, config_dir: Path | None = None) -> Path:
+    """`<profile>.local.ini` next to the profile's ini: values changed from the portal (gitignored),
+    read over the profile's own values."""
+    base = resolve_config_path(profile, config_dir)
+    return base.with_name(f"{resolve_profile(profile)}.local.ini")
+
+
 def load_settings(profile: str | None = None, config_dir: Path | None = None) -> Settings:
-    """Load and validate the ini file for a profile (see module docstring for the lookup order)."""
+    """Load and validate the ini file for a profile (see module docstring for the lookup order),
+    with `<profile>.local.ini` from the same folder on top when it exists."""
     name = resolve_profile(profile)
     path = resolve_config_path(name, config_dir)
     if not path.is_file():
         raise FileNotFoundError(f"no settings file for profile {name!r}: {path}")
-    return Settings.model_validate(read_ini(path))
+    data = read_ini(path)
+    local = local_override_path(name, config_dir)
+    if local.is_file():
+        for section, values in read_ini(local).items():
+            data.setdefault(section, {}).update(values)
+    return Settings.model_validate(data)
+
+
+def save_local_overrides(section: str, values: dict[str, Any], profile: str | None = None, config_dir: Path | None = None) -> Path:
+    """Merge `values` into `[section]` of the profile's `<profile>.local.ini` and write it."""
+    path = local_override_path(profile, config_dir)
+    parser = configparser.ConfigParser(interpolation=None, inline_comment_prefixes=(";", "#"))
+    parser.optionxform = str
+    if path.is_file():
+        parser.read(path, encoding="utf-8")
+    if not parser.has_section(section):
+        parser.add_section(section)
+    for key, value in values.items():
+        parser.set(section, key, f"{value:g}" if isinstance(value, float) else str(value))
+    with path.open("w", encoding="utf-8") as handle:
+        handle.write(f"; Set from the portal; read over {resolve_profile(profile)}.ini. Delete a line to go back to that file's value.\n")
+        parser.write(handle)
+    return path
