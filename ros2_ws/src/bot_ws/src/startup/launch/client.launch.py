@@ -1,7 +1,7 @@
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, SetEnvironmentVariable, TimerAction
 from launch.conditions import IfCondition
-from launch.substitutions import Command, LaunchConfiguration
+from launch.substitutions import Command, LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 import os
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
@@ -31,6 +31,13 @@ def generate_launch_description():
   # Motor PID / firmware tuning for the /gptpet_motors parameter node that the
   # gptpet_hardware plugin creates inside ros2_control_node (see motor_tuning.yaml).
   motor_tuning = os.path.join(pkg_path, 'config', 'motor_tuning.yaml')
+  # The controller's reference comes through the tilt guard (below): /cmd_vel -> tilt_guard ->
+  # /cmd_vel_safe. tilt_guard:=false puts it back on /cmd_vel directly (debugging only).
+  nodes.insert(0, DeclareLaunchArgument(
+    'tilt_guard', default_value='true',
+    description='Gate /cmd_vel on the IMU tilt (scripts/tilt_guard.py); false drives the controller from /cmd_vel directly'))
+  reference_topic = PythonExpression(
+    ["'/cmd_vel_safe' if '", LaunchConfiguration('tilt_guard'), "'.lower() in ('true', '1') else '/cmd_vel'"])
   control_node = Node(
     package='controller_manager',
     executable='ros2_control_node',
@@ -39,7 +46,7 @@ def generate_launch_description():
     }],
     output='both',
     remappings=[
-      ('/mecanum_drive_controller/reference_unstamped', '/cmd_vel'),
+      ('/mecanum_drive_controller/reference_unstamped', reference_topic),
     ],
   )
   spawner_script = os.path.join(
@@ -130,6 +137,27 @@ def generate_launch_description():
     )
   )
   
+  ## TILT GUARD ##
+  # Stops the robot when its body is no longer level (a wheel on a shoe, a cable, a book; or lifted):
+  # relays /cmd_vel to /cmd_vel_safe, the controller's reference, and zeros it while the IMU reads a
+  # tilt beyond config/tilt_guard.yaml's stop_deg or is silent. While stopped, only the command that
+  # reverses the climb passes (the escape). Every source publishes /cmd_vel (Nav2 through the
+  # server's cmd_vel_shaper, gpt-pet-mcp, teleop, the bin scripts), so every source is covered; if
+  # the guard is down the controller gets no reference and stops within reference_timeout. Status:
+  # /tilt_guard/status (JSON). Parameters change live: ros2 param set /tilt_guard stop_deg 9.0
+  nodes.append(
+    Node(
+      package="startup",
+      executable="tilt_guard",
+      name="tilt_guard",
+      parameters=[os.path.join(pkg_path, 'config', 'tilt_guard.yaml'), {"use_sim_time": False}],
+      output="screen",
+      respawn=True,
+      respawn_delay=2.0,
+      condition=IfCondition(LaunchConfiguration('tilt_guard')),
+    )
+  )
+
   ## FOXGLOVE BRIDGE ##
   # Lets the Foxglove desktop app connect straight to the robot (Open connection ->
   # Foxglove WebSocket -> ws://gptpetclient.local:8765) with no ROS install on the laptop.

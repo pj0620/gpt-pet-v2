@@ -1,0 +1,31 @@
+# The tilt guard (scripts/tilt_guard.py): stops the robot when its body is no longer level, which
+# on a flat floor means a wheel has climbed onto something or the robot is being lifted. All values
+# change live with `ros2 param set /tilt_guard <name> <value>`; write a kept value here.
+#
+# Angles are degrees of the body against vertical, after the level offset. On this base (wheelbase
+# about 0.19 m) one axle on a 1.5 cm door threshold reads about 4.5 deg, on a 3 cm book about 9 deg,
+# on a 5 cm box about 15 deg; the IMU's own noise is 0.6-1.2 deg per sample before the filter and a
+# drive's acceleration looks like 1-2 deg of pitch for 0.3 s. Starting values from the 2026-12-01
+# measurements; confirmed in the operator session (lift, threshold, book, box).
+tilt_guard:
+  ros__parameters:
+    stop_deg: 7.0          # filtered tilt above this for dwell_s -> stop
+    clear_deg: 4.0         # ... and below this for clear_s (and hold_s after the stop) -> release
+    dwell_s: 0.3
+    hold_s: 1.0
+    clear_s: 0.5
+    filter_tau_s: 0.25     # first-order low-pass on pitch and roll (50 Hz samples)
+    # pitch, roll the IMU reads on a level floor (the mount): measured idle on 2026-12-01.
+    # pitch > 0 = front higher, roll > 0 = left side higher.
+    level_offset_deg: [-0.3, -0.5]
+    imu_timeout_s: 1.0     # no IMU sample for this long -> stop (no sensor, no motion)
+    # While stopped for tilt, pass only a command that reverses what the robot was doing when it
+    # climbed (back off a forward climb, unwind a spin), clamped to these speeds. Nothing passes
+    # when the robot was idle at the onset (lifted, or set down on something) until it is level.
+    escape: true
+    escape_max_speed: 0.1  # m/s
+    escape_max_turn: 0.5   # rad/s
+    onset_memory_s: 1.0
+    imu_topic: /imu/data_raw
+    cmd_in: /cmd_vel
+    cmd_out: /cmd_vel_safe
