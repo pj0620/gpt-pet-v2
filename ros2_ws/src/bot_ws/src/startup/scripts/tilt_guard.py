@@ -135,8 +135,12 @@ class TiltGuard(Node):
 
     def _flush(self):
         if self.gate.events:
+            # one logger call per severity: rclpy refuses a call site whose severity changes
             for event in self.gate.events:
-                (self.get_logger().warn if event.startswith("STOP") else self.get_logger().info)(event)
+                if event.startswith("STOP"):
+                    self.get_logger().warning(event)
+                else:
+                    self.get_logger().info(event)
             self.gate.events.clear()
         if self.gate.stopped != self._published_stopped:
             self._publish_status(time.monotonic())
