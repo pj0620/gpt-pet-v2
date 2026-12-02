@@ -170,7 +170,12 @@ def test_parameters_change_live():
 # --- the real robot's recordings ---
 
 
-def _replay(name: str, params: GateParams) -> tuple[TiltGate, list[tuple[float, bool]]]:
+ROBOT = GateParams(forward_axis="y", level_offset_deg=(0.7, 0.6))
+"""The robot's own mounting (config/tilt_guard.yaml): the ICM20948's +y points forward."""
+
+
+def _replay(name: str, params: GateParams) -> tuple[TiltGate, list[tuple[float, bool, float, float]]]:
+    """Feed a recording through a gate; the trace holds (t, stopped, front-up pitch, tilt) per sample."""
     path = DATA / name
     if not path.is_file():
         pytest.skip(f"no recording {path.relative_to(ROOT)} yet: make it on the robot with bin/nav/tilt_watch.py --record")
@@ -180,21 +185,34 @@ def _replay(name: str, params: GateParams) -> tuple[TiltGate, list[tuple[float, 
         for row in csv.DictReader(handle):
             t = float(row["t"])
             gate.imu(t, float(row["ax"]), float(row["ay"]), float(row["az"]))
-            trace.append((t, gate.stopped))
+            trace.append((t, gate.stopped, gate.pitch or 0.0, gate.tilt or 0.0))
     assert trace, f"{name} is empty"
     return gate, trace
 
 
 def test_recorded_level_floor_never_stops():
-    gate, trace = _replay("level.csv", GateParams())
+    gate, trace = _replay("level.csv", ROBOT)
     assert gate.stops == 0, f"the guard stopped {gate.stops} times on a level floor (peak tilt {gate.peak_deg:.1f} deg)"
     assert trace[-1][0] >= 5.0, "record at least 5 s at rest"
+    assert max(tilt for _, _, _, tilt in trace) < ROBOT.clear_deg, "the idle floor should read well under the release angle"
 
 
-def test_recorded_lift_stops_and_releases_when_set_down():
-    gate, trace = _replay("lift.csv", GateParams())
-    stopped_spans = [t for t, stopped in trace if stopped]
-    assert stopped_spans, "the lift never stopped the robot"
-    assert gate.stops >= 1
-    assert not trace[-1][1], "still stopped at the end of the recording: the robot was set down level?"
-    assert trace[-1][0] - stopped_spans[-1] <= 2.0, "release took more than 2 s after the last tilted sample"
+def test_recorded_lift_of_the_front_reads_as_pitch_up_and_stops():
+    """2026-12-01: the front lifted by hand (the guard tripped at 9.5 deg; the recording ends while
+    the robot is still up because the session script fell over on a stale destination). The front
+    going up must read as positive pitch (the axis mapping) and the gate must stop, no earlier than
+    the dwell after the filtered tilt crossed stop_deg and no later than it plus the filter's lag."""
+    gate, trace = _replay("lift.csv", ROBOT)
+    crossing = next((t for t, _, _, tilt in trace if tilt > ROBOT.stop_deg), None)
+    assert crossing is not None, "the recording never reaches the stop angle"
+    assert all(not stopped for t, stopped, _, _ in trace if t < crossing), "stopped before the tilt crossed stop_deg"
+    end_t, end_stopped, end_pitch, end_tilt = trace[-1]
+    assert end_pitch > ROBOT.stop_deg, f"lifting the front should read as pitch up; the recording ends at pitch {end_pitch:.1f} deg"
+    if end_t - crossing >= ROBOT.dwell_s + 0.1:
+        assert gate.stops >= 1 and gate.since is not None, "the lift never stopped the robot"
+        assert ROBOT.dwell_s <= gate.since - crossing <= ROBOT.dwell_s + 0.5, f"stopped {gate.since - crossing:.2f} s after the crossing"
+    else:
+        assert end_tilt > ROBOT.stop_deg, "the recording ends before the dwell completes, but tilted"
+    lowered = [t for t, _, _, tilt in trace if t > crossing and tilt < ROBOT.clear_deg]
+    if lowered and end_t - lowered[0] >= ROBOT.clear_s + ROBOT.hold_s:
+        assert not end_stopped, "set down level for long enough, yet still stopped"

@@ -30,6 +30,7 @@ def main():
     parser.add_argument("--record", metavar="FILE", help="write t,ax,ay,az rows of every IMU sample here")
     parser.add_argument("--seconds", type=float, default=0.0, help="stop after this long (default: until Ctrl-C)")
     parser.add_argument("--imu-topic", default="/imu/data_raw")
+    parser.add_argument("--forward-axis", default="y", choices=["x", "y", "-x", "-y"], help="the IMU axis along the robot's forward direction (GPTPet: y)")
     args = parser.parse_args()
 
     rclpy.init()
@@ -71,7 +72,7 @@ def main():
                 shown = status
                 raw = ""
                 if latest["imu"] is not None:
-                    angles = angles_deg(*latest["imu"])
+                    angles = angles_deg(*latest["imu"], args.forward_axis)
                     if angles is not None:
                         raw = f"raw pitch {angles[0]:+5.1f} roll {angles[1]:+5.1f} tilt {tilt_deg(*angles):4.1f} deg ({latest['samples']} samples)"
                 guard = "no /tilt_guard/status yet" if status is None else status

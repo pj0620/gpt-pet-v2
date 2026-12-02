@@ -23,7 +23,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tilt_gate import GateParams, TiltGate, Twist3  # noqa: E402
+from tilt_gate import FORWARD_AXES, GateParams, TiltGate, Twist3  # noqa: E402
 
 import rclpy  # noqa: E402
 from geometry_msgs.msg import Twist  # noqa: E402
@@ -36,7 +36,7 @@ from std_msgs.msg import String  # noqa: E402
 
 LIVE_PARAMS = (
     "stop_deg", "clear_deg", "dwell_s", "hold_s", "clear_s", "filter_tau_s", "level_offset_deg",
-    "imu_timeout_s", "escape", "escape_max_speed", "escape_max_turn", "onset_memory_s",
+    "imu_timeout_s", "escape", "escape_max_speed", "escape_max_turn", "onset_memory_s", "forward_axis",
 )
 
 
@@ -49,6 +49,8 @@ def _validate(p: GateParams) -> str:
         return "imu_timeout_s, escape_max_speed and escape_max_turn must be > 0"
     if len(p.level_offset_deg) != 2:
         return "level_offset_deg is [pitch, roll]"
+    if p.forward_axis not in FORWARD_AXES:
+        return f"forward_axis must be one of {FORWARD_AXES}"
     return ""
 
 

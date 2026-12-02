@@ -8,9 +8,10 @@ applies the escape rule that lets the robot back off what it climbed. `tilt_guar
 a node; gpt-pet-v2/python/tests/test_tilt_gate.py replays recorded samples through it. Times are
 seconds on any monotonic clock; angles are degrees.
 
-Sign conventions (the IMU frame is base_link's: x forward, y left, z up): pitch > 0 when the front
-is higher than the back, roll > 0 when the left side is higher than the right. `tilt` is the angle
-between the body's up axis and vertical, whatever the direction.
+Sign conventions: pitch > 0 when the front is higher than the back, roll > 0 when the left side is
+higher than the right; `forward_axis` says which IMU axis points forward (on GPTPet the ICM20948's
++y does, found 2026-12-01: lifting the front read as +y; z is up either way). `tilt` is the angle
+between the body's up axis and vertical, whatever the direction, and needs no axis mapping.
 """
 from __future__ import annotations
 
@@ -47,6 +48,23 @@ class GateParams:
     onset_memory_s: float = 1.0
     """The last non-zero command this long before the stop counts as the climb's direction; older
     and the robot was idle when it tilted (lifted, set down on something): nothing passes."""
+    forward_axis: str = "x"
+    """Which IMU axis points along the robot's forward direction: "x", "y", "-x" or "-y" (z is up).
+    Only the pitch/roll labels depend on it; the tilt and the decisions do not."""
+
+
+FORWARD_AXES = ("x", "y", "-x", "-y")
+
+
+def forward_left(ax: float, ay: float, az: float, forward_axis: str = "x") -> Tuple[float, float]:
+    """The accelerometer's components along the robot's forward and left axes."""
+    if forward_axis == "y":
+        return ay, -ax
+    if forward_axis == "-x":
+        return -ax, -ay
+    if forward_axis == "-y":
+        return -ay, ax
+    return ax, ay
 
 
 @dataclass(frozen=True)
@@ -62,14 +80,15 @@ class Twist3:
         return {"vx": round(self.vx, 3), "vy": round(self.vy, 3), "wz": round(self.wz, 3)}
 
 
-def angles_deg(ax: float, ay: float, az: float) -> Optional[Tuple[float, float]]:
+def angles_deg(ax: float, ay: float, az: float, forward_axis: str = "x") -> Optional[Tuple[float, float]]:
     """Pitch and roll (degrees) from one accelerometer sample (m/s^2, the specific force, +z at
     rest). None for a sample that cannot be gravity (free fall, a broken sensor)."""
     norm = math.sqrt(ax * ax + ay * ay + az * az)
     if not math.isfinite(norm) or norm < 1.0:
         return None
-    pitch = math.degrees(math.atan2(ax, math.hypot(ay, az)))
-    roll = math.degrees(math.atan2(ay, az))
+    forward, left = forward_left(ax, ay, az, forward_axis)
+    pitch = math.degrees(math.atan2(forward, math.hypot(left, az)))
+    roll = math.degrees(math.atan2(left, az))
     return pitch, roll
 
 
@@ -153,7 +172,7 @@ class TiltGate:
         return escape_label(self.onset) if self.stopped and self.reason == "tilt" and self.params.escape else None
 
     def imu(self, t: float, ax: float, ay: float, az: float) -> None:
-        angles = angles_deg(ax, ay, az)
+        angles = angles_deg(ax, ay, az, self.params.forward_axis)
         if angles is None:
             return  # not gravity: ignored, and the silence timer keeps running
         pitch, roll = angles

@@ -6,7 +6,10 @@
 # about 0.19 m) one axle on a 1.5 cm door threshold reads about 4.5 deg, on a 3 cm book about 9 deg,
 # on a 5 cm box about 15 deg; the IMU's own noise is 0.6-1.2 deg per sample before the filter and a
 # drive's acceleration looks like 1-2 deg of pitch for 0.3 s. Starting values from the 2026-12-01
-# measurements; confirmed in the operator session (lift, threshold, book, box).
+# measurements. Confirmed 2026-12-01 on the robot: a hand lift of the front tripped the guard at
+# 9.5 deg (peak 41.7 deg), no command reached the wheels while it was up, released after it was set
+# down; and a faked 10 deg offset on the level floor ran the whole stop/refuse/release chain.
+# Not yet measured: a drive over a door threshold or onto a book (the numbers above are geometry).
 tilt_guard:
   ros__parameters:
     stop_deg: 7.0          # filtered tilt above this for dwell_s -> stop
@@ -15,9 +18,13 @@ tilt_guard:
     hold_s: 1.0
     clear_s: 0.5
     filter_tau_s: 0.25     # first-order low-pass on pitch and roll (50 Hz samples)
-    # pitch, roll the IMU reads on a level floor (the mount): measured idle on 2026-12-01.
-    # pitch > 0 = front higher, roll > 0 = left side higher.
-    level_offset_deg: [-0.3, -0.5]
+    # Which IMU axis points forward: the ICM20948 sits with its +y along the robot's forward
+    # direction (lifting the front read as +y on 2026-12-01); z is up. Labels only; the tilt and
+    # the decisions do not depend on it.
+    forward_axis: y
+    # pitch, roll the IMU reads on a level floor (the mount), with that axis mapping: measured idle
+    # on 2026-12-01 (tests/data/imu/level.csv). pitch > 0 = front higher, roll > 0 = left side higher.
+    level_offset_deg: [0.7, 0.6]
     imu_timeout_s: 1.0     # no IMU sample for this long -> stop (no sensor, no motion)
     # While stopped for tilt, pass only a command that reverses what the robot was doing when it
     # climbed (back off a forward climb, unwind a spin), clamped to these speeds. Nothing passes
