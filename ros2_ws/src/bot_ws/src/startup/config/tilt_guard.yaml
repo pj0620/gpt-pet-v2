@@ -20,8 +20,8 @@ tilt_guard:
     filter_tau_s: 0.25     # first-order low-pass on pitch and roll (50 Hz samples)
     # Which IMU axis points forward: the ICM20948 sits with its +y along the robot's forward
     # direction (lifting the front read as +y on 2026-12-01); z is up. Labels only; the tilt and
-    # the decisions do not depend on it.
-    forward_axis: y
+    # the decisions do not depend on it. Quoted: YAML reads a bare y as the boolean true.
+    forward_axis: "y"
     # pitch, roll the IMU reads on a level floor (the mount), with that axis mapping: measured idle
     # on 2026-12-01 (tests/data/imu/level.csv). pitch > 0 = front higher, roll > 0 = left side higher.
     level_offset_deg: [0.7, 0.6]
