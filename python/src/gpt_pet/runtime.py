@@ -279,6 +279,16 @@ def rest_notice(result: TickResult, seconds: float) -> dict[str, Any]:
     }
 
 
+def pacing_notice(tick: int, seconds: float, left: float) -> dict[str, Any]:
+    """Pure: the notice saying the portal changed the rest in progress."""
+    text = (
+        f"Rest changed to {seconds:g} s from the portal: {left:.0f} s left."
+        if left > 0
+        else f"Rest changed to {seconds:g} s from the portal: the next tick starts now."
+    )
+    return {"kind": "rest", "tick": tick, "seconds": left, "text": text, "timestamp": time.time()}
+
+
 def limit_notice(result: TickResult, limit: int | None) -> dict[str, Any]:
     """Pure: the notice announcing that the loop paused itself on the run's goal limit."""
     return {
@@ -350,6 +360,7 @@ class PetRuntime:
         self._stopping = False
         self._tick_requested = False
         self._wake = asyncio.Event()
+        self._pacing_changed = False  # set_pacing woke a rest to re-measure it, not to end it
         self._queued_goals: list[dict[str, Any]] = []
         self._cancel_current = False
         """The owner's new goal cancels the goal in progress as the next tick starts."""
@@ -485,14 +496,27 @@ class PetRuntime:
                 delay = 0  # the owner's goal is waiting: start it now
             if delay > 0:
                 self._notice(rest_notice(result, delay))
-            await self._rest(delay, watch=True)
+            await self._rest(delay, watch=True, recompute=lambda r=result: 0.0 if self._queued_goals else next_delay(r, self.brain.settings.brain))
         return self.ticks
 
-    async def _rest(self, seconds: float, *, watch: bool = False) -> None:
+    def set_pacing(self, goal_delay_s: float | None = None, tick_delay_s: float | None = None) -> None:
+        """Change the rests between ticks while the loop runs (the portal's Settings). A rest in
+        progress is re-measured from its start with the new value: shorter ends it sooner, 0 now."""
+        brain = self.brain.settings.brain
+        if goal_delay_s is not None:
+            brain.goal_delay_s = float(goal_delay_s)
+        if tick_delay_s is not None:
+            brain.tick_delay_s = float(tick_delay_s)
+        if self.waiting_until is not None:
+            self._pacing_changed = True
+            self._wake.set()
+
+    async def _rest(self, seconds: float, *, watch: bool = False, recompute: Callable[[], float] | None = None) -> None:
         """Sleep between ticks; stop, pause, resume and request_tick all cut it short. With
         `watch` and the person watch (`[people] watch`), the pet looks around every
         `watch_every_s` meanwhile, and a person coming into view wakes it up; so does a person
-        the goal setter has not heard about yet (seen during the tick: no rest at all then)."""
+        the goal setter has not heard about yet (seen during the tick: no rest at all then).
+        `recompute` gives the rest's length again after `set_pacing` changed it."""
         if seconds <= 0:
             return
         person_watch = self.brain.watch if watch else None
@@ -500,8 +524,10 @@ class PetRuntime:
         if news is not None:
             self._notice(person_notice(news.words(), self.ticks, skipped=True))
             return  # the goal setter decides about them now, not after the rest
-        deadline = time.monotonic() + seconds
+        started = time.monotonic()
+        deadline = started + seconds
         self.waiting_until = deadline
+        self._pacing_changed = False
         self._notify_status()
         self._wake.clear()
         try:
@@ -512,7 +538,18 @@ class PetRuntime:
                 step = min(remaining, person_watch.every_s) if person_watch is not None else remaining
                 try:
                     await asyncio.wait_for(self._wake.wait(), timeout=step)
-                    break  # woken: stop, pause, a tick request or an owner's goal
+                    if not self._pacing_changed or recompute is None:
+                        break  # woken: stop, pause, a tick request or an owner's goal
+                    # the portal changed the pacing: measure this rest again from its start
+                    self._pacing_changed = False
+                    self._wake.clear()
+                    seconds = max(0.0, recompute())
+                    deadline = started + seconds
+                    self.waiting_until = deadline
+                    self._notify_status()
+                    left = max(0.0, deadline - time.monotonic())
+                    self._notice(pacing_notice(self.ticks, seconds, left))
+                    continue
                 except asyncio.TimeoutError:
                     pass
                 if person_watch is None or self._paused or time.monotonic() >= deadline:

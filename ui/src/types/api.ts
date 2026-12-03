@@ -88,6 +88,12 @@ export interface CameraResponse {
 /** `Settings.model_dump(mode="json")` from python/src/gpt_pet/settings.py. */
 export type Settings = Record<string, unknown>;
 
+/** `POST /api/settings/pacing`: rests between ticks in seconds (0 = none, at most 3600). */
+export interface PacingBody {
+  goal_delay_s?: number;
+  tick_delay_s?: number;
+}
+
 export interface SubmitGoalBody {
   goal: string;
   sub_goals?: string[];
