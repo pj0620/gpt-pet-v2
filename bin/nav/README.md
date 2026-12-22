@@ -14,6 +14,8 @@ Run the ROS ones on the server (`ssh pj@pj-ubuntu.local`, `source /opt/ros/humbl
 | `scan_sectors.py` | Nearest lidar return in 12 sectors of one scan (laser frame; robot forward is the lidar's 90 deg). |
 | `tf_gaps.py [SECS]` | Reports map->odom freshness dips and `/scan` arrival gaps; use it to check WiFi scan loss. |
 | `drift.py SECS` | EKF yaw drift and gyro bias while the robot is still. |
+| `single_wheel_check.py [PWM] [SECS]` | ON the robot, client launch stopped: one wheel at a time at open-loop power (default 255, 1 s each way), every encoder reported. Tells a dead motor (all encoders ~0) from a dead encoder (wheel turns, its count 0). Run this first for any wheel fault. |
+| `open_loop_check.py [RPM] [SECS]` | ON the robot, client launch stopped: all four at the same open-loop power, forward then back; healthy wheels count about the same. |
 
 Camera validation: `bin/video/ipad_record.sh --bg` records the iPad, `bin/video/ipad_clip.sh START SECS OUT.mp4`
 cuts a clip (START from the JSON's `t_start`), `bin/video/watch.sh` or `bin/video/sheet.py` turn it into images.
