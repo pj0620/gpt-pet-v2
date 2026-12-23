@@ -153,6 +153,12 @@ class BrainSettings(_Strict):
     failure_guidance: bool = False
     """Tell the executor not to retry a failed drive from the same spot (back up or turn first),
     and the goal setter that one failed drive is no reason to abandon a goal."""
+    drive_check: bool = False
+    """With `places_memory`: show the goal setter the drives of the last stretch as the robot
+    reported them, next to the executor's report, and do not let it close a goal as done when every
+    one of those drives failed and none of their destinations is within reach: the goal goes on
+    (or is abandoned, when a social goal or a queued one takes over). The executor's report can
+    claim success after a failed drive; the drive's outcome is the robot's own."""
 
 
 class NavSettings(_Strict):

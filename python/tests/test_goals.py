@@ -250,3 +250,28 @@ def test_the_interrupt_carries_its_reason_until_cleared() -> None:
     assert interrupt.requested and interrupt.reason == "the owner gave a new goal"
     interrupt.clear()
     assert not interrupt.requested
+
+
+def test_done_after_a_stretch_of_failed_drives_goes_on() -> None:
+    from gpt_pet.goals import checked_done
+
+    said_done = decide("done", "get a close look at the sink")
+    assert checked_done(said_done, drives_failed=True, has_pending=False).previous_goal_status == "continue"
+    assert checked_done(said_done, drives_failed=False, has_pending=False) is said_done
+    # an owner goal waiting, or a switch to a person: the goal closes, but not as done
+    assert checked_done(said_done, drives_failed=True, has_pending=True).previous_goal_status == "abandoned"
+    social = TargetedGoalDecision(previous_goal_status="done", goal="greet the person", kind="social", reasoning="r")
+    assert checked_done(social, drives_failed=True, has_pending=False).previous_goal_status == "abandoned"
+    # only a done claim is checked
+    assert checked_done(decide("abandoned", "x"), drives_failed=True, has_pending=False).previous_goal_status == "abandoned"
+
+
+def test_a_continued_done_claim_still_counts_attempts_to_the_cap() -> None:
+    from gpt_pet.goals import checked_done
+
+    state = apply_decision(initial_state(), decide("none", "get a close look at the sink"), BRAIN)
+    for _ in range(BRAIN.max_goal_attempts - 1):
+        state = apply_decision(state, checked_done(decide("done", "next"), True, False), BRAIN)
+        assert state[STATE_CURRENT_GOAL]["goal"] == "get a close look at the sink"
+    state = apply_decision(state, checked_done(decide("done", "next"), True, False), BRAIN)
+    assert state[STATE_GOAL_HISTORY][0]["status"] == "abandoned"

@@ -175,3 +175,45 @@ def test_with_people_on_a_drive_a_person_blocked_does_not_count_against_the_plac
     assert with_people.destinations[SOFA["id"]].failed == 0 and with_people.stuck_drives == 0  # the person moves on
     assert with_people.drive_outcomes["failed"] == 2  # still counted as drives that failed
     assert without.destinations[SOFA["id"]].failed == 2 and without.stuck_drives == 2  # [people] off: as before
+
+
+def failed_drive(destination_id: str, traveled_m: float, at: tuple[float, float], reason: str) -> dict:
+    """A `set_nav_goal` response for a drive the robot failed (gpt-pet-mcp's lane check)."""
+    response = drive(destination_id, "failed", 2.0, at)
+    final = response["drive"]["final_status"]
+    final["progress"]["distance_traveled_m"] = traveled_m
+    final["reason"] = reason
+    return response
+
+
+def test_the_drive_log_tells_the_last_stretch_from_earlier_ones() -> None:
+    places = Places(here_m=1.0)
+    places.remember("get_current_view", {}, view(0.0, 0.0, 90.0, SOFA, DOOR), tick=1)
+    places.remember("set_nav_goal", {"destination_id": SOFA["id"]}, drive(SOFA["id"], "succeeded", 2.4, (2.0, 0.5)), tick=1)
+    assert not places.stretch_failed()
+    blocked = "blocked by an obstacle 0.00 m ahead near (2.00, 0.50)"
+    places.remember("get_current_view", {}, view(2.0, 0.5, 0.0, DOOR), tick=2)
+    places.remember("set_nav_goal", {"destination_id": DOOR["id"]}, failed_drive(DOOR["id"], 0.01, (2.0, 0.5), blocked), tick=2)
+    assert places.last_stretch() == 2
+    assert [e["outcome"] for e in places.stretch_drives()] == ["failed"]
+    assert places.drive_lines() == [f"- to doorway ({DOOR['id']}): failed after 0.01 m ({blocked})"]
+    assert places.stretch_failed()
+    # a stretch that only looked is a stretch without drives: nothing failed in it
+    places.remember("get_current_view", {}, view(2.0, 0.5, 90.0, DOOR), tick=3)
+    assert places.stretch_drives() == [] and not places.stretch_failed()
+
+
+def test_a_failed_drive_to_a_place_within_reach_is_no_failure_of_the_stretch() -> None:
+    places = Places(here_m=1.0)
+    places.remember("get_current_view", {}, view(0.0, 0.0, 90.0, TABLE), tick=1)
+    places.remember("set_nav_goal", {"destination_id": TABLE["id"]}, failed_drive(TABLE["id"], 0.0, (0.0, 0.0), "blocked"), tick=1)
+    assert places.is_here(TABLE["id"])  # 0.9 m away, within here_m
+    assert not places.stretch_failed()
+
+
+def test_a_stretch_with_one_drive_that_arrived_did_not_fail() -> None:
+    places = Places(here_m=1.0)
+    places.remember("get_current_view", {}, view(0.0, 0.0, 90.0, SOFA, DOOR), tick=4)
+    places.remember("set_nav_goal", {"destination_id": SOFA["id"]}, failed_drive(SOFA["id"], 0.2, (0.2, 0.0), "blocked"), tick=4)
+    places.remember("set_nav_goal", {"destination_id": DOOR["id"]}, drive(DOOR["id"], "succeeded", 1.1, (1.0, 1.0)), tick=4)
+    assert len(places.stretch_drives()) == 2 and not places.stretch_failed()

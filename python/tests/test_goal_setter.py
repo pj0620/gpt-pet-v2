@@ -31,6 +31,22 @@ def test_with_the_places_memory_the_prompt_lists_what_was_done_and_offers_target
     assert prompt.index("What the pet has done so far") < prompt.index("Decide:")
 
 
+def test_with_the_drive_check_the_prompt_lists_the_last_stretchs_drives_as_facts() -> None:
+    settings = load_settings("real")
+    places = Places(started=0.0)
+    view = {"agent": {"x": 0.0, "z": 0.0, "yaw": 0.0}, "destinations": [{"id": "obj:sink#1", "kind": "object", "label": "Sink", "description": "Sink, 2.0 m ahead", "distance_m": 2.0}]}
+    places.remember("get_current_view", {}, {"result": view, "isError": False}, tick=7)
+    final = {"state": "failed", "agent": {"x": 0.0, "z": 0.0, "yaw": 0.0}, "progress": {"distance_traveled_m": 0.01}, "reason": "blocked by an obstacle"}
+    response = {"result": {"destination_id": "obj:sink#1", "path": {"length_m": 2.0}}, "isError": False, "drive": {"outcome": "failed", "final_status": final}}
+    places.remember("set_nav_goal", {"destination_id": "obj:sink#1"}, response, tick=7)
+    before = render_goal_setter_prompt({STATE_CURRENT_GOAL: None}, settings, drives=Places(started=0.0))
+    assert "Drives in the last stretch" not in before  # nothing heard yet: no section
+    prompt = render_goal_setter_prompt({STATE_CURRENT_GOAL: None}, settings, drives=places)
+    assert "Drives in the last stretch, as the robot itself reported them" in prompt
+    assert "- to Sink (obj:sink#1): failed after 0.01 m (blocked by an obstacle)" in prompt
+    assert prompt.index("Drives in the last stretch") < prompt.index("Decide:")
+
+
 def test_the_map_joins_the_last_user_turn_without_touching_the_original() -> None:
     tick = types.Content(role="user", parts=[types.Part(text="tick 4")])
     contents = [tick]
