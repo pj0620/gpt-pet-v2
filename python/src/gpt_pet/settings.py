@@ -38,6 +38,14 @@ class ModelSettings(_Strict):
     """Give up on a Gemini call after this long (0 = never). A timed-out call costs one turn, not the
     run: the agents' fallbacks stand in for it (`gpt_pet.agents.fallbacks`). The other providers'
     models (`gpt_pet.agents.models`) are bounded by it too."""
+    retry_attempts: int = Field(2, ge=1)
+    """Tries per Gemini call (1 = never retry): one that fails with a 408, 429 or 5xx is sent again
+    after about 1 s, each try with its own `request_timeout_s`. A slow call is one of these: the
+    request carries its timeout to the server, which answers 504 DEADLINE_EXCEEDED when it runs
+    out (checked live 2026-12-23: a forced 504 took 9.6 s with 1 try and 20.6 s with 2). On the
+    robot every run's first call got that 504 and lost tick 1 (runs 1-3, 2026-12-21..23); the next
+    call went through. A connection that hangs without an answer is not retried (genai's aiohttp
+    transport raises a plain TimeoutError). Gemini models only."""
     reasoning_effort: Literal["", "none", "minimal", "low", "medium", "high"] = ""
     """How hard a reasoning model thinks before it answers; empty keeps each API's default. Gemini
     takes it as its thinking level (`minimal` .. `high`), OpenAI's reasoning models as

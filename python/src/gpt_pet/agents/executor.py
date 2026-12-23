@@ -16,6 +16,7 @@ CANCEL_MARKER and a drive being waited out is stopped, so the tick ends within s
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -29,6 +30,7 @@ from gpt_pet.frames import FrameStore
 from gpt_pet.mcp import make_media_callback
 from gpt_pet.navwait import DriveWait, make_nav_wait_callback
 from gpt_pet.people import ATTENTION_LIMITS, People, PersonWatch, make_attention_wait
+from gpt_pet.places import FAILED_HERE_M
 from gpt_pet.prompts import load_prompt
 from gpt_pet.settings import NavSettings, Settings
 
@@ -146,13 +148,23 @@ def here_refusal(places: "Places", destination_id: str) -> str | None:
 
 def failed_refusal(places: "Places", destination_id: str) -> str | None:
     """Why a drive to `destination_id` is refused: one already failed from here. None to allow."""
-    if not places.failed_guard or not places.failed_here(destination_id):
+    if not places.failed_guard:
+        return None
+    spot_m = places.failed_spot_m(destination_id)
+    if spot_m is None:
         return None
     label = places.destinations[destination_id].label
     return (
-        f"{FAILED_MARKER}: a drive to {label} already failed from this spot. Back up or turn first, "
+        f"{FAILED_MARKER}: a drive to {label} already failed {spot_m:.2f} m from here. Move at least "
+        f"{move_away_m(spot_m):.1f} m farther from that spot first (turning in place does not count), "
         "or choose another destination."
     )
+
+
+def move_away_m(spot_m: float) -> float:
+    """Pure: how much farther from a failed spot `spot_m` away the robot must get before a drive
+    from there is allowed again, rounded up to 0.1 m with 5 cm to spare."""
+    return max(0.1, math.ceil((FAILED_HERE_M - spot_m + 0.05) * 10 - 1e-9) / 10)
 
 
 def make_tool_budget_callback(

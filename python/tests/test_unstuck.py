@@ -6,10 +6,10 @@ the executor refuses those drives; with `[s1] unstuck_rule` System 1 backs up an
 ticks themselves run live (tests/live/test_unstuck_live.py)."""
 from __future__ import annotations
 
-from gpt_pet.agents.executor import FAILED_MARKER, build_executor, failed_refusal, is_budget_refusal
+from gpt_pet.agents.executor import FAILED_MARKER, build_executor, failed_refusal, is_budget_refusal, move_away_m
 from gpt_pet.agents.goal_setter import FAILURE_SECTION, render_goal_setter_prompt
 from gpt_pet.mcp import build_toolset
-from gpt_pet.places import FAILED_HERE_NOTE, MARKS_NOTE, Places
+from gpt_pet.places import FAILED_HERE_M, FAILED_HERE_NOTE, MARKS_NOTE, Places
 from gpt_pet.s1 import BACK_UP_M, MOVE, STUCK_DRIVES, TURN, Step, SystemOne, fresh, policy_turn, rule_turn, unstuck_turn
 from gpt_pet.settings import Settings, load_settings
 from gpt_pet.stats import RunStats
@@ -73,6 +73,19 @@ def test_the_executor_refuses_a_drive_that_failed_from_here_and_counts_it_as_a_r
     places.remember("get_current_view", {}, view(3.0, 2.0, SOFA), tick=3)  # moved away: allowed again
     assert failed_refusal(places, SOFA["id"]) is None
     assert failed_refusal(stuck_places(guard=False), SOFA["id"]) is None
+
+
+def test_one_half_metre_back_up_clears_the_guard_and_the_refusal_says_how_far_to_go() -> None:
+    # robot run 3 (2026-12-23), ticks 7-8: the Mirror drive failed from a spot; each 0.5 m
+    # back-up ended 0.42 m from it, still inside the old 0.5 m radius, so the retry was refused
+    places = stuck_places()  # the Sofa drive failed from (1.0, 2.0)
+    places.remember("get_current_view", {}, view(1.0, 1.58, SOFA), tick=3)
+    assert failed_refusal(places, SOFA["id"]) is None
+    places.remember("get_current_view", {}, view(1.0, 1.85, SOFA), tick=3)  # only 0.15 m back
+    refusal = failed_refusal(places, SOFA["id"])
+    assert refusal is not None and "0.15 m from here" in refusal and "at least 0.3 m farther" in refusal
+    assert "turning in place does not count" in refusal
+    assert (move_away_m(0.0), move_away_m(0.35), move_away_m(FAILED_HERE_M)) == (0.5, 0.1, 0.1)
 
 
 def test_the_goal_setter_hears_which_places_failed_and_sees_them_last() -> None:

@@ -65,8 +65,11 @@ STUCK_RADIUS_M = 0.3
 """Failed drives that start within this of each other, without the robot moving, count as stuck."""
 MOVED_M = 0.1
 """A drive that took the robot less than this far went nowhere."""
-FAILED_HERE_M = 0.5
-"""A failed drive counts against a destination from spots this close to where it started."""
+FAILED_HERE_M = 0.4
+"""A failed drive counts against a destination from spots this close to where it started. It is
+less than the usual back-up (do_move MoveBack 0.5), so one back-up clears it (2026-12-23 robot
+run 3: at 0.5 m, three repeat drives to the Mirror were refused after 0.5 m back-ups that ended
+0.42 m from where the drive had started)."""
 FAILED_SPOTS_CAP = 5
 DRIVE_LOG_CAP = 30
 REACHED_OUTCOMES = ("succeeded", "already there")
@@ -74,7 +77,7 @@ MARKS_NOTE = (
     "Marks from the pet's memory: here = already within reach, a drive there goes nowhere; "
     "visited = reached on an earlier drive; failed = drives there failed that many times."
 )
-FAILED_HERE_NOTE = " failed_here = a drive there already failed from this spot: back up or turn, or go elsewhere."
+FAILED_HERE_NOTE = " failed_here = a drive there already failed from this spot: back up (turning in place does not count), or go elsewhere."
 ALREADY_THERE_NOTE = "Already there: the robot did not move. Pick a destination farther away, or turn to see more."
 
 
@@ -299,11 +302,17 @@ class Places:
 
     def failed_here(self, destination_id: str) -> bool:
         """Whether a drive to this destination already failed from about where the robot stands."""
+        return self.failed_spot_m(destination_id) is not None
+
+    def failed_spot_m(self, destination_id: str) -> float | None:
+        """How far the robot stands from the nearest spot a drive to this destination failed from,
+        when that is within FAILED_HERE_M; None otherwise."""
         place = self.destinations.get(destination_id)
         here = self._xz()
         if place is None or here is None:
-            return False
-        return any(math.dist(spot, here) <= FAILED_HERE_M for spot in place.failed_from)
+            return None
+        near = [math.dist(spot, here) for spot in place.failed_from if math.dist(spot, here) <= FAILED_HERE_M]
+        return min(near) if near else None
 
     def unvisited(self) -> list[Place]:
         """Places seen but never reached, failed too often excluded: passages first, then objects,

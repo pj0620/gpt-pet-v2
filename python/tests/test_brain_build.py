@@ -73,13 +73,21 @@ def test_gemini_calls_time_out_and_a_fallback_stands_in_for_a_failed_one() -> No
     for name in ("goal_setter", "executor"):
         config = nodes[name].generate_content_config
         assert config.http_options is not None and config.http_options.timeout == 20_000  # milliseconds
+        retry = config.http_options.retry_options  # a 504 or a timeout is tried again once
+        assert retry is not None and retry.attempts == settings.model.retry_attempts == 2
         assert config.temperature == settings.model.temperature
     assert nodes["goal_setter"].on_model_error_callback is goal_setter_on_model_error
     assert nodes["executor"].on_model_error_callback is executor_on_model_error
 
     patient = settings.model_copy(update={"model": settings.model.model_copy(update={"request_timeout_s": 0})})
     nodes = {node.name: node for node in build_brain(patient).workflow.graph.nodes}
-    assert nodes["goal_setter"].generate_content_config.http_options is None  # 0 waits forever
+    for name in ("goal_setter", "executor"):
+        options = nodes[name].generate_content_config.http_options
+        assert options is not None and options.timeout is None and options.retry_options is not None  # 0 waits forever
+
+    once = patient.model_copy(update={"model": patient.model.model_copy(update={"retry_attempts": 1})})
+    nodes = {node.name: node for node in build_brain(once).workflow.graph.nodes}
+    assert nodes["goal_setter"].generate_content_config.http_options is None  # no timeout, no retry
     assert nodes["executor"].generate_content_config.http_options is None
 
 

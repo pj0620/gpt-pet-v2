@@ -15,11 +15,30 @@ MEDIA_RESOLUTIONS = {
 }
 
 
+RETRY_INITIAL_DELAY_S = 1.0
+RETRY_MAX_DELAY_S = 4.0
+
+
+def http_options(model: ModelSettings) -> types.HttpOptions | None:
+    """Each Gemini request's timeout and retries (`[model] request_timeout_s`, `retry_attempts`):
+    google-genai retries a 408, 429, 5xx or a timed-out request per these options, each try with
+    the full timeout. None when neither is set (the client's defaults: wait, never retry)."""
+    timeout = int(model.request_timeout_s * 1000) if model.request_timeout_s > 0 else None
+    retry = (
+        types.HttpRetryOptions(attempts=model.retry_attempts, initial_delay=RETRY_INITIAL_DELAY_S, max_delay=RETRY_MAX_DELAY_S)
+        if model.retry_attempts > 1
+        else None
+    )
+    if timeout is None and retry is None:
+        return None
+    return types.HttpOptions(timeout=timeout, retry_options=retry)
+
+
 def content_config(model: ModelSettings, name: str = "") -> types.GenerateContentConfig:
     """The config for the agent whose model is `name`; Gemini models get `[model] reasoning_effort`
     as their thinking level and `image_detail` as their media resolution (which also covers the
     images inside tool results)."""
-    timeout = types.HttpOptions(timeout=int(model.request_timeout_s * 1000)) if model.request_timeout_s > 0 else None
+    timeout = http_options(model)
     gemini = name.startswith("gemini")
     level = THINKING_LEVELS.get(model.reasoning_effort) if gemini else None
     thinking = types.ThinkingConfig(thinking_level=level) if level is not None else None

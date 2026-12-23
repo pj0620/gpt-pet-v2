@@ -220,9 +220,10 @@ class TraceRecorder:
             if text:
                 self.write("text", {"tick": tick, "author": event.author, "by": by, "text": text[:TEXT_LIMIT]})
 
-    def tick(self, result: Any) -> None:
-        """PetRuntime.on_tick."""
-        self.write("tick", result.summary_dict())
+    def tick(self, result: Any, usage: Mapping[str, Any] | None = None) -> None:
+        """PetRuntime.on_tick; `usage` is what the tick's model calls used and cost
+        (`gpt_pet.experiment.usage_record`), when the caller tracks it."""
+        self.write("tick", {**result.summary_dict(), **({"usage": dict(usage)} if usage is not None else {})})
 
     def notice(self, notice: Mapping[str, Any]) -> None:
         """PetRuntime.on_notice."""
