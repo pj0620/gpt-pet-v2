@@ -87,6 +87,25 @@ test.describe("portal live @live", () => {
     await expect(page.getByTestId("stats-uptime")).toHaveText(/^up \d+(\.\d)? s$/);
   });
 
+  test("sets the rest after a new goal from the settings sheet, zero included", async ({ page, request }) => {
+    const before = await (await request.get("/api/settings")).json();
+    const original = before.brain.goal_delay_s as number;
+    await page.goto("/");
+    await expect(page.getByTestId("connection-state")).toHaveText(/live/i, { timeout: 60_000 });
+    await page.getByRole("button", { name: "Open menu" }).click();
+    const field = page.getByLabel("Rest after a new goal (s)");
+    await expect(field).toHaveValue(String(original));
+    await field.fill("0");
+    await page.getByRole("form", { name: "Pacing" }).getByRole("button", { name: "Save" }).click();
+    await expect.poll(async () => (await (await request.get("/api/settings")).json()).brain.goal_delay_s).toBe(0);
+    await expect(field).toHaveValue("0");
+    // put the profile's value back (the server keeps it in <profile>.local.ini)
+    await request.post("/api/settings/pacing", { data: { goal_delay_s: original } });
+    await expect
+      .poll(async () => (await (await request.get("/api/settings")).json()).brain.goal_delay_s)
+      .toBe(original);
+  });
+
   test("flies the simulator's free camera", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("connection-state")).toHaveText(/live/i, { timeout: 60_000 });

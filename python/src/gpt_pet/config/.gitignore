@@ -1,0 +1,2 @@
+# values set from the portal (gpt_pet.settings.save_local_overrides), per machine
+*.local.ini

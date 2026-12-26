@@ -27,10 +27,11 @@ from sse_starlette.sse import EventSourceResponse
 
 import gpt_pet
 from gpt_pet.brain import build_brain
+from gpt_pet.experiment import load_prices, usage_record, usage_since, usage_text
 from gpt_pet.frames import Frame, FrameStore
 from gpt_pet.mcp_proxy import McpProxy, ToolResult
 from gpt_pet.runtime import PetRuntime, TickResult, event_payloads
-from gpt_pet.settings import Settings, load_settings
+from gpt_pet.settings import Settings, load_settings, save_local_overrides
 from gpt_pet.trace import TraceRecorder
 
 log = logging.getLogger("gpt_pet.server")
@@ -202,6 +203,9 @@ class PetService:
         self.trace_dir = trace_dir
         self.trace: TraceRecorder | None = None
         self._trace_task: asyncio.Task[None] | None = None
+        self._prices = load_prices()
+        self._usage_seen: dict[str, dict[str, float]] | None = None
+        """The runtime's per-model counts at the last tick, to tell what each tick used."""
         self.frames.subscribe(self._on_frame)
 
     # --- lifecycle -------------------------------------------------------------------------
@@ -221,6 +225,7 @@ class PetService:
         self.camera_pose = None
         brain = build_brain(self.settings, frames=self.frames)
         brain.stats.on_change = self._stats_changed
+        self._usage_seen = None
         runtime = PetRuntime(
             brain,
             user_id="portal",
@@ -370,6 +375,18 @@ class PetService:
             raise HTTPException(status_code=503, detail="the pet is not running")
         return self.runtime
 
+    def set_pacing(self, values: dict[str, float]) -> None:
+        """The portal's pacing: into the running loop (brain and server share these settings)
+        and into `<profile>.local.ini`, so the next start keeps it."""
+        if self.runtime is not None:
+            self.runtime.set_pacing(**values)  # mutates self.settings.brain too
+        else:
+            for key, value in values.items():
+                setattr(self.settings.brain, key, float(value))
+        path = save_local_overrides("brain", values, self.settings.profile.name)
+        log.info("pacing set from the portal: %s (kept in %s)", values, path)
+        self.publish_status()
+
     # --- hooks -----------------------------------------------------------------------------
 
     def publish_status(self) -> None:
@@ -407,13 +424,24 @@ class PetService:
 
     def _on_tick(self, result: TickResult) -> None:
         self.broadcaster.publish("tick", result.summary_dict())
+        usage = self._tick_usage()
         if self.trace is not None:
-            self.trace.tick(result)
-        log.info(result.summary())
+            self.trace.tick(result, usage=usage)
+        log.info(result.summary() + (usage_text(usage) if usage is not None else ""))
         loop = self._loop or asyncio.get_running_loop()
         loop.create_task(self.publish_state())
         if self._refresh_map:
             loop.create_task(self.refresh_map())
+
+    def _tick_usage(self) -> dict[str, Any] | None:
+        """The tokens and cost of the model calls since the last tick, and the run's cost so far
+        (`experiments/pricing.json`); for the trace and the tick's log line, not the portal."""
+        if self.runtime is None:
+            return None
+        run = {model: dict(counts) for model, counts in self.runtime.stats.by_model.items()}
+        tick = usage_since(self._usage_seen, run)
+        self._usage_seen = run
+        return usage_record(tick, run, self._prices)
 
     def _on_frame(self, frame: Frame) -> None:
         payload = {"name": frame.name, "version": frame.version}
@@ -455,6 +483,13 @@ class ProfileBody(BaseModel):
 
 class ExtendBody(BaseModel):
     goals: int = Field(ge=1, le=100)
+
+
+class PacingBody(BaseModel):
+    """The rests between ticks, in seconds (`[brain]` goal_delay_s / tick_delay_s); 0 = none."""
+
+    goal_delay_s: float | None = Field(None, ge=0, le=3600)
+    tick_delay_s: float | None = Field(None, ge=0, le=3600)
 
 
 class CameraMoveBody(BaseModel):
@@ -514,6 +549,16 @@ def create_app(
 
     @app.get("/api/settings")
     async def get_settings() -> dict[str, Any]:
+        return service.settings.model_dump(mode="json")
+
+    @app.post("/api/settings/pacing")
+    async def post_pacing(body: PacingBody) -> dict[str, Any]:
+        """Set the rests between ticks from the portal: applied at once (a rest in progress is
+        re-measured), kept in `<profile>.local.ini` for the next start. Returns the settings."""
+        values = body.model_dump(exclude_none=True)
+        if not values:
+            raise HTTPException(status_code=422, detail="give goal_delay_s and/or tick_delay_s")
+        service.set_pacing(values)
         return service.settings.model_dump(mode="json")
 
     @app.get("/api/attention")

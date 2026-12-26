@@ -14,6 +14,7 @@ starts on the next tick instead of waiting for the current one to finish.
 from __future__ import annotations
 
 import copy
+import logging
 from collections.abc import Iterable, Mapping
 from typing import Any, Callable, Literal
 
@@ -21,6 +22,8 @@ from google.adk.agents.context import Context
 from pydantic import BaseModel, Field, model_validator
 
 from gpt_pet.settings import BrainSettings
+
+log = logging.getLogger("gpt_pet.goals")
 
 STATE_TICK = "tick"
 STATE_NEXT_GOAL_ID = "next_goal_id"
@@ -289,12 +292,27 @@ def checked_target(decision: GoalDecision, known: Callable[[str], bool]) -> Goal
     return decision
 
 
+def checked_done(decision: GoalDecision, drives_failed: bool, has_pending: bool) -> GoalDecision:
+    """`[brain] drive_check`: a goal the setter calls done although every drive of the last
+    stretch failed (`Places.stretch_failed`) is not done. It goes on; it is abandoned instead when
+    the new goal is social or an owner goal is queued, so that one still starts."""
+    if decision.previous_goal_status != "done" or not drives_failed:
+        return decision
+    status = "abandoned" if getattr(decision, "kind", None) == "social" or has_pending else "continue"
+    log.info("goal setter said done, but every drive of the last stretch failed: %s", status)
+    return decision.model_copy(update={"previous_goal_status": status})
+
+
 def make_update_goal_memory(
-    brain: BrainSettings, known_target: Callable[[str], bool] | None = None, *, explore_done: bool = False
+    brain: BrainSettings,
+    known_target: Callable[[str], bool] | None = None,
+    *,
+    explore_done: bool = False,
+    drives_failed: Callable[[], bool] | None = None,
 ) -> Callable[[Context, Any], dict[str, Any]]:
     """Build the workflow function node body bound to the brain settings. With `known_target`
     (the places memory's ids), decisions may carry a `kind` and a checked `target_id`;
-    `explore_done`: see apply_decision."""
+    `explore_done`: see apply_decision; `drives_failed` (`[brain] drive_check`): see checked_done."""
     schema: type[GoalDecision] = TargetedGoalDecision if known_target is not None else GoalDecision
 
     def update_goal_memory(ctx: Context, node_input: Any) -> dict[str, Any]:
@@ -302,6 +320,8 @@ def make_update_goal_memory(
         decision = coerce_decision(node_input, schema)
         if known_target is not None:
             decision = checked_target(decision, known_target)
+        if drives_failed is not None:
+            decision = checked_done(decision, drives_failed(), bool(ctx.state.get(STATE_PENDING_GOALS)))
         snapshot = {key: ctx.state.get(key) for key in MEMORY_KEYS}
         updated = apply_decision(snapshot, decision, brain, explore_done=explore_done)
         for key in MEMORY_KEYS:

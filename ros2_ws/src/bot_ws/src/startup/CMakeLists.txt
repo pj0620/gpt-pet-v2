@@ -50,6 +50,16 @@ install(PROGRAMS
   scripts/spawn_controllers.py
   DESTINATION lib/${PROJECT_NAME}
 )
+# The tilt guard: a node (tilt_guard) and the pure decision module it imports from its own folder.
+install(PROGRAMS
+  scripts/tilt_guard.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME tilt_guard
+)
+install(PROGRAMS
+  scripts/tilt_gate.py
+  DESTINATION lib/${PROJECT_NAME}
+)
 
 # Create config and urdf directories if they don't exist and install them
 install(DIRECTORY

@@ -12,7 +12,7 @@ from gpt_pet.agents.fallbacks import executor_on_model_error, goal_setter_on_mod
 from gpt_pet.brain import BRAIN_NAME, MEMORY_NODE_NAME, build_brain
 from gpt_pet.goals import GoalDecision, TargetedGoalDecision
 from gpt_pet.places import Places
-from gpt_pet.settings import PROFILE_ENV, Settings, load_settings
+from gpt_pet.settings import PROFILE_ENV, Settings, load_settings, read_ini, resolve_config_path
 
 
 def exploring(settings: Settings, on: bool) -> Settings:
@@ -73,21 +73,35 @@ def test_gemini_calls_time_out_and_a_fallback_stands_in_for_a_failed_one() -> No
     for name in ("goal_setter", "executor"):
         config = nodes[name].generate_content_config
         assert config.http_options is not None and config.http_options.timeout == 20_000  # milliseconds
+        retry = config.http_options.retry_options  # a 504 or a timeout is tried again once
+        assert retry is not None and retry.attempts == settings.model.retry_attempts == 2
         assert config.temperature == settings.model.temperature
     assert nodes["goal_setter"].on_model_error_callback is goal_setter_on_model_error
     assert nodes["executor"].on_model_error_callback is executor_on_model_error
 
     patient = settings.model_copy(update={"model": settings.model.model_copy(update={"request_timeout_s": 0})})
     nodes = {node.name: node for node in build_brain(patient).workflow.graph.nodes}
-    assert nodes["goal_setter"].generate_content_config.http_options is None  # 0 waits forever
+    for name in ("goal_setter", "executor"):
+        options = nodes[name].generate_content_config.http_options
+        assert options is not None and options.timeout is None and options.retry_options is not None  # 0 waits forever
+
+    once = patient.model_copy(update={"model": patient.model.model_copy(update={"retry_attempts": 1})})
+    nodes = {node.name: node for node in build_brain(once).workflow.graph.nodes}
+    assert nodes["goal_setter"].generate_content_config.http_options is None  # no timeout, no retry
     assert nodes["executor"].generate_content_config.http_options is None
 
 
 def test_the_exploration_switches_are_on_in_the_simulator_and_off_on_the_real_robot() -> None:
-    sim, real = load_settings("sim"), load_settings("real")
+    sim = load_settings("sim")
+    real = Settings.model_validate(read_ini(resolve_config_path("real")))  # real.ini alone, no portal overrides
     switches = lambda s: (s.brain.places_memory, s.brain.map_for_goals, s.s1.scan_rule, s.s1.explore_policy)  # noqa: E731
     assert switches(sim) == (True, True, True, True)  # validated by experiments/suites/exploration.json
-    assert switches(real) == (False, False, False, False) and real.s1.enabled is False
+    # the robot remembers places and failed drives (2026-12-23), but does not explore by rule
+    assert switches(real) == (True, False, False, False) and real.s1.enabled is False
+    guards = lambda s: (s.brain.failed_guard, s.brain.failure_guidance, s.s1.unstuck_rule)  # noqa: E731
+    assert guards(sim) == guards(real) == (True, True, True)
+    assert real.brain.drive_check is True and sim.brain.drive_check is False
+    assert real.brain.here_m == 1.0  # a drive to an object ends ~0.7 m from its surface
 
 
 def test_the_places_memory_and_its_guidance_exist_only_when_enabled() -> None:

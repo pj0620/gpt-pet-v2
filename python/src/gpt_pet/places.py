@@ -24,6 +24,9 @@ It marks every view the executor reads, so Gemini and System 1 see the same thin
 It also counts drives that failed one after another without the robot moving (`stuck_drives`), for
 System 1's rule to back up and turn around (`[s1] unstuck_rule`).
 
+And it logs every drive with its tick (`drive_log`), so the goal setter can read the last
+stretch's drives as the robot reported them (`[brain] drive_check`).
+
 Kept in memory with the brain, like the frames and the stats: session state would copy it into
 every event of a long run.
 """
@@ -62,14 +65,19 @@ STUCK_RADIUS_M = 0.3
 """Failed drives that start within this of each other, without the robot moving, count as stuck."""
 MOVED_M = 0.1
 """A drive that took the robot less than this far went nowhere."""
-FAILED_HERE_M = 0.5
-"""A failed drive counts against a destination from spots this close to where it started."""
+FAILED_HERE_M = 0.4
+"""A failed drive counts against a destination from spots this close to where it started. It is
+less than the usual back-up (do_move MoveBack 0.5), so one back-up clears it (2026-12-23 robot
+run 3: at 0.5 m, three repeat drives to the Mirror were refused after 0.5 m back-ups that ended
+0.42 m from where the drive had started)."""
 FAILED_SPOTS_CAP = 5
+DRIVE_LOG_CAP = 30
+REACHED_OUTCOMES = ("succeeded", "already there")
 MARKS_NOTE = (
     "Marks from the pet's memory: here = already within reach, a drive there goes nowhere; "
     "visited = reached on an earlier drive; failed = drives there failed that many times."
 )
-FAILED_HERE_NOTE = " failed_here = a drive there already failed from this spot: back up or turn, or go elsewhere."
+FAILED_HERE_NOTE = " failed_here = a drive there already failed from this spot: back up (turning in place does not count), or go elsewhere."
 ALREADY_THERE_NOTE = "Already there: the robot did not move. Pick a destination farther away, or turn to see more."
 
 
@@ -118,6 +126,9 @@ class Places:
     stuck_drives: int = 0
     """Drives that failed in a row without taking the robot anywhere, from about `stuck_at`."""
     stuck_at: tuple[float, float] | None = None
+    drive_log: list[dict[str, Any]] = field(default_factory=list)
+    """Every waited-out drive, oldest first (the latest DRIVE_LOG_CAP): tick, destination id,
+    outcome, metres driven and the robot's reason when it failed."""
     people_labels: frozenset[str] = frozenset()
     """`[people] labels` (lower case): people move, so they are never places (no marks, never
     unvisited, never a reach to learn). Empty: people are kept like any object (`[people]` off)."""
@@ -184,6 +195,12 @@ class Places:
         self.drive_outcomes[outcome_name] = self.drive_outcomes.get(outcome_name, 0) + 1
         traveled = (final.get("progress") or {}).get("distance_traveled_m") if isinstance(final.get("progress"), Mapping) else None
         self.driven_m += float(traveled) if _is_number(traveled) else 0.0
+        entry: dict[str, Any] = {"tick": tick, "id": destination_id, "outcome": outcome_name}
+        if _is_number(traveled):
+            entry["traveled_m"] = round(float(traveled), 2)
+        if final.get("reason"):
+            entry["reason"] = str(final["reason"])
+        self.drive_log = [*self.drive_log, entry][-DRIVE_LOG_CAP:]
         outcome = drive.get("outcome")
         if outcome in ("failed", "error") and self.blocked_by_person(final.get("reason")):
             return  # a person in the way: not the place's fault, nor the robot stuck
@@ -285,11 +302,17 @@ class Places:
 
     def failed_here(self, destination_id: str) -> bool:
         """Whether a drive to this destination already failed from about where the robot stands."""
+        return self.failed_spot_m(destination_id) is not None
+
+    def failed_spot_m(self, destination_id: str) -> float | None:
+        """How far the robot stands from the nearest spot a drive to this destination failed from,
+        when that is within FAILED_HERE_M; None otherwise."""
         place = self.destinations.get(destination_id)
         here = self._xz()
         if place is None or here is None:
-            return False
-        return any(math.dist(spot, here) <= FAILED_HERE_M for spot in place.failed_from)
+            return None
+        near = [math.dist(spot, here) for spot in place.failed_from if math.dist(spot, here) <= FAILED_HERE_M]
+        return min(near) if near else None
 
     def unvisited(self) -> list[Place]:
         """Places seen but never reached, failed too often excluded: passages first, then objects,
@@ -298,6 +321,37 @@ class Places:
         if self.failed_guard:  # the ones drives already failed to reach go last
             return sorted(open_, key=lambda p: (p.failed > 0, p.kind != "passage", -p.last_tick, p.distance_m or 0.0))
         return sorted(open_, key=lambda p: (p.kind != "passage", -p.last_tick, p.distance_m or 0.0))
+
+    def last_stretch(self) -> int | None:
+        """The tick of the latest stretch the memory heard of (None before any)."""
+        return max(self.ticks) if self.ticks else None
+
+    def stretch_drives(self) -> list[dict[str, Any]]:
+        """The drives of the latest stretch, in order."""
+        tick = self.last_stretch()
+        return [entry for entry in self.drive_log if entry["tick"] == tick] if tick is not None else []
+
+    def stretch_failed(self) -> bool:
+        """`[brain] drive_check`: the latest stretch drove, every drive failed to arrive, and none
+        of their destinations is within reach of where the robot stands now."""
+        drives = self.stretch_drives()
+        if not drives or any(entry["outcome"] in REACHED_OUTCOMES for entry in drives):
+            return False
+        return not any(entry["id"] and self.is_here(str(entry["id"])) for entry in drives)
+
+    def drive_lines(self) -> list[str]:
+        """The latest stretch's drives, one line each, for the goal setter."""
+        lines = []
+        for entry in self.stretch_drives():
+            place = self.destinations.get(str(entry["id"])) if entry["id"] else None
+            what = f"{place.label} ({entry['id']})" if place is not None else str(entry["id"] or "a destination")
+            line = f"- to {what}: {entry['outcome']}"
+            if "traveled_m" in entry:
+                line += f" after {entry['traveled_m']:g} m"
+            if entry.get("reason") and entry["outcome"] not in REACHED_OUTCOMES:
+                line += f" ({entry['reason']})"
+            lines.append(line)
+        return lines
 
     def summary(self, now: float | None = None, limit: int = SUMMARY_PLACES) -> list[str]:
         """What the pet has done so far, in a few lines for the goal setter."""
@@ -328,6 +382,7 @@ class Places:
         """Learn from one tool response (as the media and drive-wait callbacks shaped it) and
         return what the model should read instead: a view with marks, or a drive with a note
         when it went nowhere."""
+        self.ticks.add(tick)  # a stretch counts even when it neither looked nor drove
         if response.get("isError"):
             return response
         result = response.get("result")

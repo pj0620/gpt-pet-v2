@@ -109,5 +109,9 @@ dropped SSH session kills it otherwise. `client.launch.py` takes `foxglove:=fals
 - ICM20948 IMU
 - 4 motors with encoders
 - RPiLIDAR
+- Tilt guard: `tilt_guard` (bot_ws `startup/scripts/tilt_guard.py`, config `tilt_guard.yaml`) sits
+  between `/cmd_vel` and the controller (`/cmd_vel_safe`) and zeros every command while the IMU says
+  the body is tilted (a wheel on something, or lifted); only the command reversing the climb passes.
+  Status on `/tilt_guard/status`; `bin/nav/tilt_watch.py` shows and records it.
 
 Full URDF: `ros2_ws/src/bot_ws/src/startup/urdf/gptpet.xacro`

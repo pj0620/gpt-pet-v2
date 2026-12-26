@@ -449,6 +449,44 @@ def run_cost(by_model: Mapping[str, Mapping[str, float]], prices: Mapping[str, M
     return (round(total, 5) if total or not unpriced else None), unpriced
 
 
+USAGE_COUNTS = ("calls", "input", "cached", "output", "thinking")
+
+
+def usage_since(before: Mapping[str, Mapping[str, float]] | None, after: Mapping[str, Mapping[str, float]]) -> dict[str, dict[str, float]]:
+    """Pure: the per-model counts (`RunStats.by_model`) added between two copies of them. A model
+    whose counts went down (the stats were reset in between) counts from zero."""
+    added: dict[str, dict[str, float]] = {}
+    for model, counts in after.items():
+        prior = (before or {}).get(model, {})
+        delta = {key: float(value) - float(prior.get(key, 0)) for key, value in counts.items()}
+        if any(value < 0 for value in delta.values()):
+            delta = {key: float(value) for key, value in counts.items()}
+        if any(delta.values()):
+            added[model] = delta
+    return added
+
+
+def usage_record(tick: Mapping[str, Mapping[str, float]], run: Mapping[str, Mapping[str, float]], prices: Mapping[str, Mapping[str, float]]) -> dict[str, Any]:
+    """Pure: what one tick's model calls (`tick`, from `usage_since`) used and cost, and the run's
+    cost so far (`run`); `unpriced` names the models the price list lacks (left out of the costs)."""
+    tick_cost, unpriced = run_cost(tick, prices)
+    run_total, _ = run_cost(run, prices)
+    sums = {key: int(sum(float(counts.get(key, 0)) for counts in tick.values())) for key in USAGE_COUNTS}
+    return {**sums, "cost_usd": tick_cost, "run_cost_usd": run_total, "unpriced": unpriced}
+
+
+def usage_text(usage: Mapping[str, Any]) -> str:
+    """Pure: `usage_record` as key=value pairs for the tick's log line (a leading space included)."""
+
+    def usd(value: Any) -> str:
+        return "?" if value is None else f"{float(value):.4f}"
+
+    return (
+        f" tokens_in={usage.get('input', 0)} tokens_cached={usage.get('cached', 0)} tokens_out={usage.get('output', 0)} "
+        f"tokens_thinking={usage.get('thinking', 0)} cost_usd={usd(usage.get('cost_usd'))} run_cost_usd={usd(usage.get('run_cost_usd'))}"
+    )
+
+
 def cost_row(snapshot: Mapping[str, Any], duration_s: float, prices: Mapping[str, Mapping[str, float]]) -> dict[str, Any]:
     """The CSV columns on cost: the run's, the same per hour, and any model with no price."""
     cost, unpriced = run_cost(_pick(snapshot, "llm", "by_model") or {}, prices)

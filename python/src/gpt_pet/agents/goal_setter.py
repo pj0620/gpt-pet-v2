@@ -54,6 +54,14 @@ What the pet has done so far, from its memory of places. Prefer goals that take 
 has not been. A new goal may set kind (explore, visit, find or social) and target_id: the id of
 one place listed below, to go there first.
 $summary"""
+DRIVES_SECTION = """
+
+Drives in the last stretch, as the robot itself reported them (these outcomes are facts; where
+the executor's report disagrees, trust these):
+$drives
+A goal that needs the pet to get somewhere is not done when its drive failed: say "continue"
+(or "abandoned" when it keeps failing)."""
+NO_DRIVES = "- none"
 FAILURE_SECTION = """
 
 A failed drive alone is no reason to abandon a goal: try another route to the same area first
@@ -101,10 +109,17 @@ def _dump(value: Any) -> str:
 
 
 def render_goal_setter_prompt(
-    state: Mapping[str, Any], settings: Settings, places: "Places | None" = None, people: "People | None" = None
+    state: Mapping[str, Any],
+    settings: Settings,
+    places: "Places | None" = None,
+    people: "People | None" = None,
+    drives: "Places | None" = None,
 ) -> str:
+    """`drives`: the places memory whose drive log the prompt shows (`[brain] drive_check`)."""
     template = Template(load_prompt("goal_setter"))
     section = Template(PLACES_SECTION).substitute(summary="\n".join(places.summary())) if places is not None else ""
+    if drives is not None and drives.last_stretch() is not None:
+        section += Template(DRIVES_SECTION).substitute(drives="\n".join(drives.drive_lines()) or NO_DRIVES)
     seen_people = people.summary() if people is not None else []
     switch = PEOPLE_SWITCH if seen_people else ""
     if seen_people and people.social is not None:
@@ -170,14 +185,16 @@ def build_goal_setter(
     map_proxy: "McpProxy | None" = None,
     on_map: Callable[[], None] | None = None,
     people: "People | None" = None,
+    drives: "Places | None" = None,
 ) -> LlmAgent:
     """`before_model_callback` is System 1's gate (`gpt_pet.s1`), when enabled;
     `on_model_error_callback` stands in for a failed Gemini call (`gpt_pet.agents.fallbacks`).
     `places` adds what the pet has done to the prompt and lets goals name a target;
-    `map_proxy` shows Gemini the map (both `[brain] map_for_goals`)."""
+    `map_proxy` shows Gemini the map (both `[brain] map_for_goals`); `drives` shows it the last
+    stretch's drives (`[brain] drive_check`)."""
 
     def instruction(ctx: ReadonlyContext) -> str:
-        return render_goal_setter_prompt(ctx.state, settings, places, people)
+        return render_goal_setter_prompt(ctx.state, settings, places, people, drives)
 
     map_callback = make_map_callback(map_proxy, on_map) if map_proxy is not None else None
     callbacks = [cb for cb in (before_model_callback, map_callback) if cb is not None]

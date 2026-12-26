@@ -50,3 +50,40 @@ def test_a_failed_tick_explains_itself_in_the_events_log() -> None:
     assert (notice["kind"], notice["tick"], notice["seconds"]) == ("failure", 7, 4)
     assert notice["text"] == "Tick 7 failed (TimeoutError); retrying in 4 s."
     assert "failed=" not in result({STATE_TICK: 1}).summary()
+
+
+def test_the_portal_shortens_a_rest_in_progress_or_ends_it_with_zero() -> None:
+    import asyncio
+    import time
+
+    from gpt_pet.brain import build_brain
+    from gpt_pet.runtime import PetRuntime
+    from gpt_pet.settings import load_settings
+
+    async def scenario() -> None:
+        notices: list[dict] = []
+        async with PetRuntime(build_brain(load_settings("sim")), user_id="test", on_notice=notices.append) as pet:
+            brain = pet.brain.settings.brain
+            brain.goal_delay_s = 60.0
+            started = time.monotonic()
+            rest = asyncio.create_task(pet._rest(60.0, recompute=lambda: brain.goal_delay_s))
+            await asyncio.sleep(0.3)
+            assert not rest.done() and pet.waiting_until is not None
+            pet.set_pacing(goal_delay_s=1.0)  # shorter: the rest ends 1 s after it started
+            await asyncio.wait_for(rest, timeout=3.0)
+            assert 0.9 <= time.monotonic() - started < 2.0
+            assert notices[-1]["kind"] == "rest" and "Rest changed to 1 s" in notices[-1]["text"]
+
+            rest = asyncio.create_task(pet._rest(60.0, recompute=lambda: brain.goal_delay_s))
+            await asyncio.sleep(0.2)
+            started = time.monotonic()
+            pet.set_pacing(goal_delay_s=0.0)  # zero: the next tick starts now
+            await asyncio.wait_for(rest, timeout=1.0)
+            assert time.monotonic() - started < 0.5
+            assert "the next tick starts now" in notices[-1]["text"]
+            assert pet.waiting_until is None and brain.goal_delay_s == 0.0
+
+            pet.set_pacing(tick_delay_s=3.0)  # not resting: only the setting changes
+            assert brain.tick_delay_s == 3.0 and not pet._pacing_changed
+
+    asyncio.run(scenario())

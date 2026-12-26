@@ -2,7 +2,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 import { isRunStats } from "@/api/sse";
-import type { ControlAction, PetState, PetStatus, ProfileName, RunStats, SubmitGoalBody } from "@/types/api";
+import type {
+  ControlAction,
+  PacingBody,
+  PetState,
+  PetStatus,
+  ProfileName,
+  RunStats,
+  Settings,
+  SubmitGoalBody,
+} from "@/types/api";
 
 export const queryKeys = {
   state: ["state"] as const,
@@ -66,6 +75,15 @@ export function useSettingsQuery(enabled: boolean) {
     enabled,
     staleTime: 60_000,
     retry: false,
+  });
+}
+
+export function useSetPacing() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: PacingBody) => api.setPacing(body),
+    onSuccess: (settings: Settings) => queryClient.setQueryData(queryKeys.settings, settings),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.status }),
   });
 }
 

@@ -185,7 +185,7 @@ def timeline(records: Iterable[Mapping[str, Any]], sample_every_s: float = SAMPL
         elif kind == "tick":
             lines.append(
                 prefix + f"tick {record.get('number')} done: {record.get('seconds', 0):.1f} s, {len(record.get('tools') or [])} tools, "
-                f"{record.get('llm_calls', 0)} model calls" + (f", error {record['error']}" if record.get("error") else "")
+                f"{record.get('llm_calls', 0)} model calls" + describe_usage(record.get("usage")) + (f", error {record['error']}" if record.get("error") else "")
             )
         elif kind == "notice":
             lines.append(prefix + f"notice {record.get('kind')}: {record.get('text')}")
@@ -376,6 +376,26 @@ def trajectory(directory: str | Path, records: list[Mapping[str, Any]], title: s
 # --- all together ----------------------------------------------------------------------------
 
 
+def describe_usage(usage: Any) -> str:
+    """Pure: a tick's tokens and cost for its timeline line; empty for a trace without them."""
+    if not isinstance(usage, Mapping):
+        return ""
+    cost = usage.get("cost_usd")
+    out = int(usage.get("output") or 0) + int(usage.get("thinking") or 0)
+    return f", {int(usage.get('input') or 0):,} tokens in ({int(usage.get('cached') or 0):,} cached), {out:,} out" + (f", ${float(cost):.4f}" if cost is not None else "")
+
+
+def run_usage(records: list[Mapping[str, Any]]) -> str:
+    """Pure: the run's tokens and cost from its tick records, for the page's summary line."""
+    usages = [r["usage"] for r in records if r.get("type") == "tick" and isinstance(r.get("usage"), Mapping)]
+    if not usages:
+        return ""
+    tokens_in = sum(int(u.get("input") or 0) for u in usages)
+    tokens_out = sum(int(u.get("output") or 0) + int(u.get("thinking") or 0) for u in usages)
+    cost = usages[-1].get("run_cost_usd")
+    return f" {tokens_in:,} tokens in, {tokens_out:,} out" + (f", ${float(cost):.4f}." if cost is not None else ".")
+
+
 def write_html(directory: Path, meta: Mapping[str, Any], records: list[Mapping[str, Any]], sheets: list[Path], map_path: Path | None, text: str) -> Path:
     views = sum(1 for r in records if r.get("type") == "view")
     with_people = sum(1 for r in records if r.get("type") == "view" and r.get("people"))
@@ -386,7 +406,7 @@ def write_html(directory: Path, meta: Mapping[str, Any], records: list[Mapping[s
         "<style>body{font:14px system-ui;margin:16px;background:#0f172a;color:#e2e8f0}img{max-width:100%;display:block;margin:8px 0}"
         "pre{white-space:pre-wrap;background:#020617;padding:12px;font-size:12px}h2{margin-top:24px}</style>",
         f"<h1>GPTPet trace: {html.escape(str(meta.get('run_id') or directory.name))}</h1>",
-        f"<p>{views} views ({with_people} with a person), {ticks} ticks, {duration:.0f} s. "
+        f"<p>{views} views ({with_people} with a person), {ticks} ticks, {duration:.0f} s.{html.escape(run_usage(records))} "
         f"{html.escape(json.dumps({k: v for k, v in meta.items() if k != 'run_id'}, default=str))}</p>",
     ]
     if map_path is not None:

@@ -135,7 +135,18 @@ int reportMs = REPORT_INTERVAL_MS;
 bool openLoop = false;
 
 // L1+, L1-, L2+, L2-, R1+, R1-, R2+, R2-
-const int motorPins[] = {15, 16, 17, 18, 4, 5, 6, 7};
+// L1- moved off GPIO 16 on 2026-12-21: its wire is now soldered to both GPIO 8 and GPIO 3.
+const int motorPins[] = {15, 8, 17, 18, 4, 5, 6, 7};
+
+// Extra pins wired to the same driver input as a motor pin: {extra pin, index into motorPins}.
+// Each one is attached to that pin's LEDC channel, so both carry the identical waveform and never
+// drive the shared wire against each other.
+const int mirrorPins[][2] = {
+  {3, 1},  // GPIO 3 carries L1- together with GPIO 8
+};
+
+#define PWM_FREQ_HZ 1000  // analogWrite's default, as before
+#define PWM_BITS 8
 
 // Encoder pins per motor {A, B}: L1, L2, R1, R2
 int encPins[4][2] = {
@@ -786,9 +797,18 @@ void setup() {
   Serial.begin(115200);
   Serial.setTimeout(SERIAL_TIMEOUT_MS);
 
+  // Motor pin i gets LEDC channel i (what analogWrite picked before); writePair's analogWrite
+  // calls then find the pin attached and only set the duty.
   for (int i = 0; i < 8; i++) {
-    pinMode(motorPins[i], OUTPUT);
-    analogWrite(motorPins[i], 0);
+    if (!ledcAttachChannel(motorPins[i], PWM_FREQ_HZ, PWM_BITS, i)) {
+      Serial.printf("ERR_pwm_attach_pin_%d\n", motorPins[i]);
+    }
+    ledcWrite(motorPins[i], 0);
+  }
+  for (const auto& m : mirrorPins) {
+    if (!ledcAttachChannel(m[0], PWM_FREQ_HZ, PWM_BITS, m[1])) {
+      Serial.printf("ERR_pwm_attach_pin_%d\n", m[0]);
+    }
   }
 
   for (int i = 0; i < 4; i++) {

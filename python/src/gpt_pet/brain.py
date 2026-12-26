@@ -132,13 +132,18 @@ def build_brain(settings: Settings, frames: FrameStore | None = None, stats: Run
         map_proxy=map_proxy,
         on_map=stats.record_map_shown,
         people=people,
+        drives=places if settings.brain.drive_check else None,
     )
     known_target = None
     if goal_places is not None:
         # a goal may target a remembered place, or (`[people]`) a person the pet has seen
         known_target = (lambda id_: id_ in goal_places.destinations or id_ in people.last) if people is not None else goal_places.destinations.__contains__
     explore_done = settings.s1.enabled and settings.s1.explore_ticks > 0
-    memory = FunctionNode(func=make_update_goal_memory(settings.brain, known_target, explore_done=explore_done), name=MEMORY_NODE_NAME)
+    drives_failed = places.stretch_failed if places is not None and settings.brain.drive_check else None
+    memory = FunctionNode(
+        func=make_update_goal_memory(settings.brain, known_target, explore_done=explore_done, drives_failed=drives_failed),
+        name=MEMORY_NODE_NAME,
+    )
     interrupt = GoalInterrupt()
     executor = build_executor(
         settings, toolset, frames, stats, s1.executor_turn if s1 else None, executor_on_model_error, places, interrupt, people, watch,

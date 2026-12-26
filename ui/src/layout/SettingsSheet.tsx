@@ -4,6 +4,7 @@ import { useSettingsQuery } from "@/api/queries";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Controls } from "@/features/status/Controls";
+import { PacingForm } from "@/features/status/PacingForm";
 import { usePortalStore } from "@/stores/portalStore";
 
 interface SettingsSheetProps {
@@ -25,6 +26,8 @@ export function SettingsSheet({ open, onOpenChange }: SettingsSheetProps) {
         </SheetHeader>
         <div className="flex flex-col gap-4 px-4 pb-4">
           <Controls />
+          <Separator />
+          <PacingForm settings={settings.data} />
           <Separator />
           <div className="flex flex-col gap-2">
             <h3 className="text-sm font-medium">Profile settings</h3>

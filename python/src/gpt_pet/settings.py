@@ -38,6 +38,14 @@ class ModelSettings(_Strict):
     """Give up on a Gemini call after this long (0 = never). A timed-out call costs one turn, not the
     run: the agents' fallbacks stand in for it (`gpt_pet.agents.fallbacks`). The other providers'
     models (`gpt_pet.agents.models`) are bounded by it too."""
+    retry_attempts: int = Field(2, ge=1)
+    """Tries per Gemini call (1 = never retry): one that fails with a 408, 429 or 5xx is sent again
+    after about 1 s, each try with its own `request_timeout_s`. A slow call is one of these: the
+    request carries its timeout to the server, which answers 504 DEADLINE_EXCEEDED when it runs
+    out (checked live 2026-12-23: a forced 504 took 9.6 s with 1 try and 20.6 s with 2). On the
+    robot every run's first call got that 504 and lost tick 1 (runs 1-3, 2026-12-21..23); the next
+    call went through. A connection that hangs without an answer is not retried (genai's aiohttp
+    transport raises a plain TimeoutError). Gemini models only."""
     reasoning_effort: Literal["", "none", "minimal", "low", "medium", "high"] = ""
     """How hard a reasoning model thinks before it answers; empty keeps each API's default. Gemini
     takes it as its thinking level (`minimal` .. `high`), OpenAI's reasoning models as
@@ -153,6 +161,12 @@ class BrainSettings(_Strict):
     failure_guidance: bool = False
     """Tell the executor not to retry a failed drive from the same spot (back up or turn first),
     and the goal setter that one failed drive is no reason to abandon a goal."""
+    drive_check: bool = False
+    """With `places_memory`: show the goal setter the drives of the last stretch as the robot
+    reported them, next to the executor's report, and do not let it close a goal as done when every
+    one of those drives failed and none of their destinations is within reach: the goal goes on
+    (or is abandoned, when a social goal or a queued one takes over). The executor's report can
+    claim success after a failed drive; the drive's outcome is the robot's own."""
 
 
 class NavSettings(_Strict):
@@ -245,9 +259,9 @@ class FeatureSettings(_Strict):
     """Simulator only: a portal-controlled camera that flies around the room. Needs the
     `sim_camera_*` tools of ai2thor-mcp; the real robot has no such thing."""
     attention: bool = False
-    """The robot can keep a person framed on its own (ai2thor-mcp's set_attention tools, a
-    robot-contract feature the real server does not have yet): the portal polls
-    get_attention_status and shows what the robot is doing when it turns, tilts or walks up."""
+    """The robot can keep a person framed on its own (the set_attention tools of ai2thor-mcp and
+    of gpt-pet-mcp on the real robot): the portal polls get_attention_status and shows what the
+    robot is doing when it turns, tilts or walks up."""
 
 
 class Settings(_Strict):
@@ -303,10 +317,40 @@ def read_ini(path: Path) -> dict[str, dict[str, str]]:
     return {section: dict(parser.items(section)) for section in parser.sections()}
 
 
+def local_override_path(profile: str | None = None, config_dir: Path | None = None) -> Path:
+    """`<profile>.local.ini` next to the profile's ini: values changed from the portal (gitignored),
+    read over the profile's own values."""
+    base = resolve_config_path(profile, config_dir)
+    return base.with_name(f"{resolve_profile(profile)}.local.ini")
+
+
 def load_settings(profile: str | None = None, config_dir: Path | None = None) -> Settings:
-    """Load and validate the ini file for a profile (see module docstring for the lookup order)."""
+    """Load and validate the ini file for a profile (see module docstring for the lookup order),
+    with `<profile>.local.ini` from the same folder on top when it exists."""
     name = resolve_profile(profile)
     path = resolve_config_path(name, config_dir)
     if not path.is_file():
         raise FileNotFoundError(f"no settings file for profile {name!r}: {path}")
-    return Settings.model_validate(read_ini(path))
+    data = read_ini(path)
+    local = local_override_path(name, config_dir)
+    if local.is_file():
+        for section, values in read_ini(local).items():
+            data.setdefault(section, {}).update(values)
+    return Settings.model_validate(data)
+
+
+def save_local_overrides(section: str, values: dict[str, Any], profile: str | None = None, config_dir: Path | None = None) -> Path:
+    """Merge `values` into `[section]` of the profile's `<profile>.local.ini` and write it."""
+    path = local_override_path(profile, config_dir)
+    parser = configparser.ConfigParser(interpolation=None, inline_comment_prefixes=(";", "#"))
+    parser.optionxform = str
+    if path.is_file():
+        parser.read(path, encoding="utf-8")
+    if not parser.has_section(section):
+        parser.add_section(section)
+    for key, value in values.items():
+        parser.set(section, key, f"{value:g}" if isinstance(value, float) else str(value))
+    with path.open("w", encoding="utf-8") as handle:
+        handle.write(f"; Set from the portal; read over {resolve_profile(profile)}.ini. Delete a line to go back to that file's value.\n")
+        parser.write(handle)
+    return path
