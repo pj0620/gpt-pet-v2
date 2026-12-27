@@ -1,17 +1,20 @@
 from launch import LaunchDescription
-from launch.actions import RegisterEventHandler, SetEnvironmentVariable
-from launch.event_handlers import OnProcessExit
-from launch.substitutions import Command, FindExecutable, PathJoinSubstitution
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, SetEnvironmentVariable, TimerAction
+from launch.conditions import IfCondition
+from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node
-from launch_ros.substitutions import FindPackageShare
 import os
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
 
 def generate_launch_description():
   nodes = []
-  
-  # Set QoS override file for sensor data compatibility
+
   pkg_path = get_package_share_directory('startup')
+
+  # Increase CycloneDDS MaxBlockedTime so service responses from the
+  # controller_manager aren't dropped when the 50 Hz control loop is busy.
+  cyclone_cfg = os.path.join(pkg_path, 'config', 'cyclonedds.xml')
+  nodes.append(SetEnvironmentVariable('CYCLONEDDS_URI', cyclone_cfg))
   # qos_override_file = os.path.join(pkg_path, 'config', 'qos_overrides.yaml')
   # qos_override = SetEnvironmentVariable(
   #   'RMW_QOS_OVERRIDES_FILE',
@@ -25,41 +28,55 @@ def generate_launch_description():
   ## ROS CONTROL ##
   robot_description = {'robot_description': robot_description_content}
   robot_controllers = os.path.join(pkg_path, 'config', 'controllers.yaml')
+  # Motor PID / firmware tuning for the /gptpet_motors parameter node that the
+  # gptpet_hardware plugin creates inside ros2_control_node (see motor_tuning.yaml).
+  motor_tuning = os.path.join(pkg_path, 'config', 'motor_tuning.yaml')
   control_node = Node(
     package='controller_manager',
     executable='ros2_control_node',
-    parameters=[robot_description, robot_controllers, {
+    parameters=[robot_description, robot_controllers, motor_tuning, {
       'use_sim_time': False,
     }],
     output='both',
     remappings=[
-      ('/mecanum_drive_controller/reference', '/cmd_vel'),
+      ('/mecanum_drive_controller/reference_unstamped', '/cmd_vel'),
     ],
   )
-  joint_state_broadcaster_spawner = Node(
-    package='controller_manager',
-    executable='spawner',
-    arguments=['joint_state_broadcaster', '--controller-manager', '/controller_manager'],
+  spawner_script = os.path.join(
+    get_package_prefix('startup'), 'lib', 'startup', 'spawn_controllers.py',
   )
-  robot_controller_spawner = Node(
-    package='controller_manager',
-    executable='spawner',
-    arguments=['mecanum_drive_controller', '--controller-manager', '/controller_manager'],
+
+  # Custom spawner with 120s per-call timeout — the standard ros2_control
+  # spawner hardcodes 10s which is too short for DDS on the non-RT Jetson Nano.
+  # joint_state_broadcaster must be active before mecanum_drive_controller.
+  # JSB spawned at 15s; mecanum at 30s (gives JSB ~15s to complete its 3 calls).
+  # Server Nav2 is delayed 45s so mecanum is active before Nav2 starts.
+  spawn_joint_state = TimerAction(
+    period=15.0,
+    actions=[ExecuteProcess(
+      cmd=['python3', spawner_script, 'joint_state_broadcaster'],
+      output='screen',
+    )],
   )
-  # Delay start of robot_controller after joint_state_broadcaster
-  delay_robot_controller_spawner_after_joint_state_broadcaster_spawner = RegisterEventHandler(
-    event_handler=OnProcessExit(
-      target_action=joint_state_broadcaster_spawner,
-      on_exit=[robot_controller_spawner],
-    )
+  spawn_mecanum = TimerAction(
+    period=30.0,
+    actions=[ExecuteProcess(
+      cmd=['python3', spawner_script, 'mecanum_drive_controller'],
+      output='screen',
+    )],
   )
   nodes.extend([
     control_node,
-    joint_state_broadcaster_spawner,
-    delay_robot_controller_spawner_after_joint_state_broadcaster_spawner
+    spawn_joint_state,
+    spawn_mecanum,
   ])
   
   ## KINECT ##
+  # kinect:=false skips it. The node currently dies at startup (FREENECT - NO DEVICES, then a
+  # segfault) and its firmware upload re-enumerates the Kinect's USB devices on the shared hub,
+  # which once coincided with the ESP32's USB serial link stalling.
+  nodes.insert(0, DeclareLaunchArgument(
+    'kinect', default_value='true', description='Run the Kinect camera node'))
   nodes.append(
     Node(
       package="kinect_ros2",
@@ -68,7 +85,8 @@ def generate_launch_description():
       namespace="kinect",
       parameters=[
         {"use_sim_time": False}
-      ]
+      ],
+      condition=IfCondition(LaunchConfiguration('kinect')),
     )
   )
   
@@ -106,6 +124,30 @@ def generate_launch_description():
     )
   )
   
+  ## FOXGLOVE BRIDGE ##
+  # Lets the Foxglove desktop app connect straight to the robot (Open connection ->
+  # Foxglove WebSocket -> ws://gptpetclient.local:8765) with no ROS install on the laptop.
+  # Idle cost on the Nano is small; it only forwards what the client subscribes to.
+  # Disable with: ros2 launch startup client.launch.py foxglove:=false
+  nodes.insert(0, DeclareLaunchArgument(
+    'foxglove', default_value='true',
+    description='Run foxglove_bridge on the robot (ws port 8765)'))
+  nodes.append(
+    Node(
+      package="foxglove_bridge",
+      executable="foxglove_bridge",
+      name="foxglove_bridge",
+      parameters=[{
+        "port": 8765,
+        "address": "0.0.0.0",
+        "send_buffer_limit": 10000000,
+        "use_sim_time": False,
+      }],
+      condition=IfCondition(LaunchConfiguration('foxglove')),
+      output="screen",
+    )
+  )
+
   # NOTE: mecanum_drive_controller publishes wheel odometry on
   # /mecanum_drive_controller/odometry only; odom TF is provided by EKF on server.
   
