@@ -26,6 +26,7 @@ from __future__ import annotations
 import base64
 import logging
 import math
+import re
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -565,6 +566,77 @@ def met_question_due(goal: Mapping[str, Any], steps: list[Step], view: Mapping[s
     return marks and any(d.get("here") and named_in_goal(d, words) for d in destinations(view))
 
 
+GO_SOMEWHERE = re.compile(
+    r"\b(?:go|drive|head|move|walk|travel|get)\s+(?:back\s+|over\s+|up\s+)?(?:to|through|into|towards?|across)\b"
+    r"|\b(?:enter|visit|reach)\b"
+)
+"""`[s1] met_needs_arrival`: the words of a goal that sends the pet somewhere ("go to the kitchen",
+"go through the doorway", "visit the sofa")."""
+ARRIVED = ("succeeded", "already there")
+"""Drive outcomes that leave the robot at the destination (`already there`: the places memory's
+name for a drive that went nowhere because the robot was there)."""
+
+
+def goal_text(goal: Mapping[str, Any]) -> str:
+    """The goal, its success criteria and steps as one lower-case string."""
+    parts = [str(goal.get("goal") or ""), str(goal.get("success_criteria") or ""), *map(str, goal.get("sub_goals") or [])]
+    return " ".join(parts).lower()
+
+
+def needs_arrival(goal: Mapping[str, Any]) -> bool:
+    """A goal that sends the pet somewhere, so it is not met until the pet has been there. A
+    social goal's place is a person, whom the people rules walk up to."""
+    if goal.get("kind") == "social" or "person" in str(goal.get("target_id") or ""):
+        return False
+    return bool(GO_SOMEWHERE.search(goal_text(goal)))
+
+
+def names_place(text: str, place_id: str, label: str) -> bool:
+    """The goal (`goal_text`) names this place: by its id ("psg:13", or "passage 13"), or by its
+    label as whole words ("dining table" names a DiningTable; a Bed is not the bedroom)."""
+    if place_id and place_id.lower() in text:
+        return True
+    number = re.fullmatch(r"psg:(\d+)", place_id)
+    if number and re.search(rf"\bpassage\s*#?{number.group(1)}\b", text):
+        return True
+    words = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", label)
+    if not words:
+        return False
+    return bool(re.search(r"\b" + r"[\s_-]*".join(re.escape(word.lower()) for word in words) + r"(?:e?s)?\b", text))
+
+
+def arrivals(goal: Mapping[str, Any], steps: list[Step], places: Places | None) -> set[str]:
+    """Where drives arrived while this goal was current: the places memory's drive log since the
+    goal's first tick (a stretch that ends on arrival calls no model again, so the log is the
+    record), and this stretch's drives."""
+    found = {
+        str(step.args.get("destination_id"))
+        for step in steps
+        if step.name == DRIVE and isinstance(step.response, dict) and (step.response.get("drive") or {}).get("outcome") in ARRIVED
+    }
+    if places is not None:
+        since = int(goal.get("created_tick") or 0)
+        found |= {str(e["id"]) for e in places.drive_log if e.get("id") and int(e.get("tick") or 0) >= since and e.get("outcome") in ARRIVED}
+    return found
+
+
+def arrived_as_asked(goal: Mapping[str, Any], steps: list[Step], view: Mapping[str, Any] | None, places: Places | None) -> bool:
+    """`[s1] met_needs_arrival`: whether the pet has been where the goal sends it. A goal naming
+    known places (by id, label or `target_id`) needs a drive to one of them to have arrived, or
+    one of them within reach now (its `here` mark); a goal naming none (a room: "go to the
+    kitchen") takes any arrival since it was set."""
+    text = goal_text(goal)
+    known = {place.id: place.label for place in places.destinations.values()} if places is not None else {}
+    for destination in destinations(view):
+        known.setdefault(str(destination["id"]), str(destination.get("label") or ""))
+    target = str(goal.get("target_id") or "")
+    named = {place_id for place_id, label in known.items() if names_place(text, place_id, label)} | ({target} if target else set())
+    if any(d.get("here") and str(d["id"]) in named for d in destinations(view)):
+        return True
+    arrived = arrivals(goal, steps, places)
+    return bool(arrived & named) if named else bool(arrived)
+
+
 def policy_turn(
     goal: Mapping[str, Any], steps: list[Step], view: Mapping[str, Any] | None, limits: Mapping[str, int], places: "Places"
 ) -> Turn | None:
@@ -706,6 +778,9 @@ class SystemOne:
         self.explore = settings.s1.explore_policy and places is not None
         self.unstuck = settings.s1.unstuck_rule and places is not None
         self.explore_ticks = settings.s1.explore_ticks if places is not None else 0
+        self.met_needs_arrival = settings.s1.met_needs_arrival
+        self._held_met: str | None = None
+        """The invocation `met_needs_arrival` last held the criteria question back in (logged once)."""
         self.stats = stats
         self.client = None if settings.s1.rules_only else DecisionClient(settings.s1, stats)
         """None with `[s1] rules_only`: the turns it would decide go to Gemini."""
@@ -795,6 +870,11 @@ class SystemOne:
                 view = self.people.without_people(view)  # people are not places to drive to
             options = action_options(view, exclude=driven_to(steps), goal=goal, marks=self.marks)
             ask_met = met_question_due(goal, steps, view, marks=self.marks)
+            if ask_met and self.met_needs_arrival and needs_arrival(goal) and not arrived_as_asked(goal, steps, view, self.places):
+                ask_met = False
+                if self._held_met != self._invocation:
+                    self._held_met = self._invocation
+                    log.info("S1: not asking whether goal %s is met: it sends the pet somewhere no drive has arrived yet", goal.get("id"))
             planned = policy_turn(goal, steps, view, self.limits, self.places) if self.explore and self.places else None
             if planned is not None:
                 turn = await self._unless_met(planned, goal, steps) if ask_met else planned

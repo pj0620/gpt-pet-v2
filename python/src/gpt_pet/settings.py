@@ -231,6 +231,11 @@ class S1Settings(_Strict):
     """With the places memory: keep an explore goal by rule, without asking anyone, for up to this
     many stretches while unvisited places remain and the robot is not stuck (0: off). Fewer goal
     decisions, so less time waiting for Gemini; `[brain] max_goal_attempts` must leave room."""
+    met_needs_arrival: bool = False
+    """On a goal that sends the pet somewhere ("go to the kitchen", "go through the doorway"),
+    ask the decision model whether the success criteria are met only once a drive during the
+    goal arrived where it says (or such a place is within reach). Robot run 8 (2026-12-31): S1
+    called 8 such goals met at p >= 0.98 after only looking around on a later stretch."""
     rules_only: bool = False
     """S1 without its decision model: the rules (look first, look again after moving, the scan
     rule, the explore policy) still take their turns, and whatever the model would decide goes to

@@ -21,6 +21,7 @@ from gpt_pet.s1 import (
     SystemOne,
     Turn,
     action_options,
+    arrived_as_asked,
     certainty,
     executor_questions,
     executor_report,
@@ -28,6 +29,8 @@ from gpt_pet.s1 import (
     goal_escalation,
     judge_turn,
     met_question_due,
+    names_place,
+    needs_arrival,
     parse_answer,
     policy_turn,
     describe,
@@ -356,3 +359,101 @@ def test_a_move_that_came_back_with_its_view_counts_as_a_look() -> None:
 def test_moves_and_tilts_are_described_in_reports() -> None:
     assert describe(Step("do_move", {"action": "MoveBack", "moveMagnitude": 0.5}, {"result": "Moved", "isError": False})) == "moved back 0.5 m"
     assert describe(Step("do_look", {"direction": "up"}, {"result": "tilt 16", "isError": False})) == "tilted the camera up"
+
+
+# Run 8 on the robot (2026-12-31): goals S1 called met after only looking around on a later stretch.
+DOORWAY_GOAL = {
+    "id": 10,
+    "goal": "look for people in the next room: go through the doorway and look around",
+    "success_criteria": "The robot has entered the next room and scanned for people.",
+    "sub_goals": ["go through the doorway"],
+    "status": "active",
+    "kind": "find",
+    "created_tick": 14,
+    "attempts": 1,
+}
+RUG_GOAL = {**DOORWAY_GOAL, "id": 28, "goal": "look for people near the rug: go to the rug and look around", "success_criteria": "", "sub_goals": [], "created_tick": 36}
+KITCHEN_GOAL = {**RUG_GOAL, "id": 11, "goal": "look for people in the kitchen: go to the kitchen and look around", "created_tick": 16}
+HALL = {
+    "agent": {"x": 1.67, "z": -0.17, "yaw": 266.5},
+    "destinations": [
+        {"marker": 1, "id": "obj:rug#2", "kind": "object", "label": "Rug", "description": "Rug, 2.4 m ahead", "distance_m": 2.4},
+        {"marker": 2, "id": "psg:13", "kind": "passage", "label": "doorway", "description": "passage: doorway ahead-left, ~0.9 m wide", "distance_m": 1.8},
+    ],
+}
+
+
+def drove_to(destination_id: str, outcome: str = "succeeded") -> dict:
+    return {"result": {"goal_id": "g1", "destination_id": destination_id}, "isError": False, "drive": {"outcome": outcome, "waited_s": 9.0}}
+
+
+def test_goals_that_send_the_pet_somewhere_need_an_arrival() -> None:
+    passage = {**DOORWAY_GOAL, "goal": "look for people in the next room: go through passage 13 and look around", "sub_goals": []}
+    for goal in (DOORWAY_GOAL, RUG_GOAL, KITCHEN_GOAL, passage, {**RUG_GOAL, "goal": "visit the sofa"}):
+        assert needs_arrival(goal), goal["goal"]
+    scan = {**GOAL, "goal": "look around the current room for people to play with", "sub_goals": ["turn around to scan the room"]}
+    greet = {**GOAL, "goal": "greet obj:person#6: go close, look up at them and say hello", "kind": "social", "target_id": "obj:person#6"}
+    follow = {**GOAL, "goal": "go to obj:person#2 and see if they want to play", "kind": "find", "target_id": "obj:person#2"}
+    for goal in (GOAL, scan, greet, follow):
+        assert not needs_arrival(goal), goal["goal"]
+
+
+def test_a_place_is_named_by_its_id_or_by_its_label_as_whole_words() -> None:
+    assert names_place("go through the doorway", "psg:18", "doorway")
+    assert names_place("go through passage 13 and look around", "psg:13", "opening")
+    assert names_place("drive to psg:13", "psg:13", "opening")
+    assert not names_place("go through passage 13", "psg:3", "opening")
+    assert names_place("get a close look at the dining table", "obj:diningtable#1", "DiningTable")
+    assert names_place("go to one of the sofas", "obj:sofa#1", "Sofa")
+    assert names_place("visit the tv stand", "obj:tvstand#1", "TVStand")
+    assert not names_place("go to the bedroom", "obj:bed#1", "Bed")
+    assert not names_place("go to a new location", "obj:cat#1", "Cat")
+
+
+def test_only_an_arrival_where_the_goal_sends_the_pet_lets_s1_judge_it() -> None:
+    places = Places()
+    places.remember("get_current_view", {}, {"result": HALL, "isError": False}, 36)
+    assert not arrived_as_asked(RUG_GOAL, [], HALL, places)
+    places.remember("set_nav_goal", {"destination_id": "psg:13"}, drove_to("psg:13"), 36)
+    assert not arrived_as_asked(RUG_GOAL, [], HALL, places)  # run 8, tick 36: the doorway, not the rug
+    assert arrived_as_asked(DOORWAY_GOAL, [], HALL, places)  # a doorway is where that goal sends it
+    places.remember("set_nav_goal", {"destination_id": "obj:rug#2"}, drove_to("obj:rug#2"), 37)
+    assert arrived_as_asked(RUG_GOAL, [], HALL, places)
+    at_rug = {**HALL, "destinations": [{**HALL["destinations"][0], "distance_m": 0.5, "here": True}]}
+    assert arrived_as_asked({**RUG_GOAL, "created_tick": 40}, [], at_rug, places)  # within reach already
+
+    kitchen = Places()
+    kitchen.remember("set_nav_goal", {"destination_id": "psg:1"}, drove_to("psg:1"), 15)  # before the goal was set
+    kitchen.remember("set_nav_goal", {"destination_id": "psg:1"}, drove_to("psg:1", "failed"), 16)
+    assert not arrived_as_asked(KITCHEN_GOAL, [], HALL, kitchen)  # run 8, tick 16: the drive failed
+    kitchen.remember("set_nav_goal", {"destination_id": "obj:sink#1"}, drove_to("obj:sink#1"), 17)
+    assert arrived_as_asked(KITCHEN_GOAL, [], HALL, kitchen)  # names no known place: any arrival
+
+    sofa = {**RUG_GOAL, "goal": "go to the sofa"}
+    assert arrived_as_asked(sofa, [look(), drive()], VIEW, None)  # without the places memory: this stretch's drives
+    assert not arrived_as_asked(sofa, [look(), drive("failed")], VIEW, None)
+
+
+async def test_met_needs_arrival_holds_the_criteria_question_back_in_the_executor_turn() -> None:
+    """Rules only, with the scan rule: asking "met?" hands the turn on, while holding the question
+    back lets the scan rule turn to see more (run 8, tick 15: nothing in view, no drive yet)."""
+    from types import SimpleNamespace
+
+    empty = {"agent": HALL["agent"], "destinations": []}
+    contents = [
+        types.Content(role="model", parts=[types.Part(function_call=types.FunctionCall(id="fc-1", name="get_current_view", args={}))]),
+        types.Content(
+            role="user",
+            parts=[types.Part(function_response=types.FunctionResponse(id="fc-1", name="get_current_view", response={"result": empty, "isError": False}))],
+        ),
+    ]
+    settings = load_settings("sim")
+    for held in (False, True):
+        s1_settings = settings.s1.model_copy(update={"enabled": True, "rules_only": True, "scan_rule": True, "met_needs_arrival": held})
+        s1 = SystemOne(settings.model_copy(update={"s1": s1_settings}), RunStats())
+        context = SimpleNamespace(invocation_id="tick-15", state={"current_goal": DOORWAY_GOAL})
+        response = await s1.executor_turn(context, SimpleNamespace(contents=contents))
+        if held:
+            assert response.content.parts[0].function_call.name == "do_rotate"
+        else:
+            assert response is None  # escalated: rules only cannot judge "met"
