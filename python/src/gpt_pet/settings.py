@@ -55,6 +55,12 @@ class ModelSettings(_Strict):
     default. Gemini takes it as its media resolution (a 640x480 frame: ~1,100 tokens by default,
     ~300 at low), OpenAI as each image's `detail` (`medium` sends `auto`); Claude and local
     models ignore it."""
+    executor_reasoning_effort: Literal["", "none", "minimal", "low", "medium", "high"] = ""
+    """The executor's own `reasoning_effort`; empty uses the shared one. Its turns mostly pick a
+    destination id from the view, so it needs less thought than the goal setter."""
+    executor_image_detail: Literal["", "low", "medium", "high"] = ""
+    """The executor's own `image_detail`; empty uses the shared one. The destinations it picks
+    from reach it as text (labels, distances, marks); the image is a cross-check."""
     max_output_tokens: int = Field(2048, ge=16)
     """The most tokens an OpenAI-compatible or Anthropic model may write per call (reasoning
     included); Gemini keeps its own default."""
@@ -167,6 +173,23 @@ class BrainSettings(_Strict):
     one of those drives failed and none of their destinations is within reach: the goal goes on
     (or is abandoned, when a social goal or a queued one takes over). The executor's report can
     claim success after a failed drive; the drive's outcome is the robot's own."""
+    here_check: bool = False
+    """With `places_memory`: tell the goal setter what is within reach of where the robot stands
+    now (it is already there), and end a new goal's first stretch at once, with a report and no
+    tool call, when every object the goal names by id is within reach. Robot run 5 (2026-12-31):
+    two goals went to "approach" a bed and a wardrobe the robot stood next to, 34 s for 0 m."""
+    view_after_moves: bool = False
+    """Every do_rotate, do_move, do_look and finished drive returns the view from where the robot
+    then stands (the brain calls get_current_view itself), so the executor does not spend a model
+    call asking for it. Run 5: 15 of 26 views were such a call, ~1.3 s each."""
+    end_on_arrival: bool = False
+    """A drive that arrives ends the stretch: the brain writes the report from the drive and the
+    view on arrival, and the goal setter judges the goal on the next tick. Run 5: after each
+    arrival the executor spent ~7 s looking up, looking again and writing its report."""
+    sparing_looks: bool = False
+    """The executor tilts the camera up only for a person in view or a tabletop the goal names,
+    and the goal setter's sub-goals leave camera tilts out. On the robot a look up and the level
+    again before the next drive take 3-8 s; run 5 spent 45 s (12%) on them, most on furniture."""
 
 
 class NavSettings(_Strict):

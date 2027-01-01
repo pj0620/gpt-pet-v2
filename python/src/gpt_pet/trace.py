@@ -8,12 +8,14 @@ an agent reading the files (`gpt-pet trace render DIR` draws them; see `gpt_pet.
     frames/       every camera frame the brain received, as the model saw it (with its markers)
 
 Records (`type`):
-- `view`: a frame the brain received: `frame` (file), `by` (rules, nimble, model or watch),
+- `view`: a frame the brain received: `frame` (file), `by` (rules, nimble, model, watch, or auto:
+  the view a move came back with),
   the robot's pose (`agent`: x, z, yaw), `camera` (height, tilt), `attention` (state, distance,
   bearing), `people` (Person destinations: id, distance, bearing estimated from the box) and
   `seen` (every destination: id, label, kind, distance)
 - `call` / `result`: every other tool call and how it ended (a drive: outcome, metres, seconds)
-- `text`: what the goal setter decided and what the executor reported
+- `text`: what the goal setter decided and what the executor reported (or the brain, for a
+  stretch a drive's arrival ended)
 - `tick` / `notice`: the runtime's tick summaries and notices
 - `sample`: ground truth every `sample_every_s` from the robot's server: the robot's pose and nav
   state (`get_nav_status`), attention (`get_attention_status`) and, in the simulator, the person
@@ -53,6 +55,8 @@ HALF_FOV_DEG = 30.0
 """The robot camera's horizontal half field of view (ai2thor-mcp: 60 degrees over 500 px), used
 to turn a destination's box into a bearing. A rough estimate for the real Kinect (57 degrees)."""
 TEXT_LIMIT = 2000
+AUTO_VIEW_BY = "auto"
+"""`by` of a view the brain took after a move (`[brain] view_after_moves`)."""
 
 
 def _round(value: Any, digits: int = 2) -> Any:
@@ -132,10 +136,15 @@ def result_summary(tool: str, response: Any) -> dict[str, Any]:
 
 
 def _by(event: Event) -> str:
-    """Who took a turn: System 1 ("rules" or its model), a fallback, or the model."""
+    """Who took a turn: System 1 ("rules" or its model), a brain rule ("rules"), a fallback, or
+    the model."""
+    from gpt_pet.agents.executor import RULE_TAG  # here: the executor imports people, which imports this module
+
     metadata = event.custom_metadata or {}
     if isinstance(metadata.get("s1"), Mapping):
         return str(metadata["s1"].get("by") or "s1")
+    if metadata.get(RULE_TAG):
+        return "rules"
     if metadata.get("fallback"):
         return "fallback"
     return "model"
@@ -207,14 +216,21 @@ class TraceRecorder:
                 self.write("call", {"tick": tick, "author": event.author, "by": by, "tool": call.name, "args": dict(call.args or {})})
         for response in responses:
             called = self._calls.pop(response.id or "", {})
+            body = response.response if isinstance(response.response, Mapping) else {}
             if response.name == VIEW_TOOL:
-                payload = response.response.get("result") if isinstance(response.response, Mapping) else None
+                payload = body.get("result")
                 if isinstance(payload, Mapping):
                     images = tool_result_images(response)
                     image = base64.b64decode(images[0][1]) if images else None
                     self.view(called.get("by", by), image, images[0][0] if images else None, payload, tick)
                     continue
             self.write("result", {"tick": tick, "tool": response.name, **result_summary(str(response.name), response.response)})
+            if isinstance(body.get("view"), Mapping):  # `[brain] view_after_moves`: the move's own view
+                images = tool_result_images(response)
+                image = base64.b64decode(images[0][1]) if images else None
+                self.view(AUTO_VIEW_BY, image, images[0][0] if images else None, body["view"], tick)
+            if isinstance(body.get("report"), str):  # `[brain] end_on_arrival`: the brain's report
+                self.write("text", {"tick": tick, "author": event.author, "by": "rules", "text": body["report"][:TEXT_LIMIT]})
         if not calls and not responses:
             text = "".join(part.text for part in (event.content.parts or []) if part.text and not part.thought).strip()
             if text:

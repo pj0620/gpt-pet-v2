@@ -300,6 +300,16 @@ class Places:
         destination = {"id": place.id, "kind": place.kind, "label": place.label}
         return seen_here and place.distance_m is not None and place.distance_m <= self.reach(destination, place)
 
+    def here_now(self, limit: int = SUMMARY_PLACES) -> list[Place]:
+        """The remembered places a drive would not take the robot any closer to (`is_here`), people
+        excluded, nearest first."""
+        found = [
+            place
+            for place in self.destinations.values()
+            if place.label.lower() not in self.people_labels and self.is_here(place.id)
+        ]
+        return sorted(found, key=lambda p: (p.distance_m if p.distance_m is not None else 0.0, p.id))[:limit]
+
     def failed_here(self, destination_id: str) -> bool:
         """Whether a drive to this destination already failed from about where the robot stands."""
         return self.failed_spot_m(destination_id) is not None

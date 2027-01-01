@@ -23,7 +23,7 @@ from google.adk.sessions import InMemorySessionService
 from google.adk.sessions.base_session_service import BaseSessionService
 from google.genai import types
 
-from gpt_pet.agents.executor import EXECUTOR_NAME, is_budget_refusal
+from gpt_pet.agents.executor import EXECUTOR_NAME, RULE_TAG, is_budget_refusal
 from gpt_pet.agents.fallbacks import error_name, is_transient_model_error
 from gpt_pet.brain import Brain
 from gpt_pet.goals import (
@@ -81,8 +81,13 @@ def is_fallback_event(event: Event) -> bool:
     return bool((event.custom_metadata or {}).get("fallback"))
 
 
+def is_rule_event(event: Event) -> bool:
+    """A model turn a brain rule answered before any model was asked (`[brain] here_check`)."""
+    return bool((event.custom_metadata or {}).get(RULE_TAG))
+
+
 def model_call_count(events: Iterable[Event]) -> int:
-    """Gemini calls: model turns that neither System 1 nor a fallback answered."""
+    """Gemini calls: model turns that neither System 1, a fallback nor a brain rule answered."""
     return sum(
         1
         for e in events
@@ -91,6 +96,7 @@ def model_call_count(events: Iterable[Event]) -> int:
         and not e.partial
         and not is_s1_event(e)
         and not is_fallback_event(e)
+        and not is_rule_event(e)
     )
 
 
@@ -123,7 +129,7 @@ def event_payloads(event: Event, tick: int) -> list[dict[str, Any]]:
         return []
     base: dict[str, Any] = {"tick": tick, "author": event.author, "timestamp": event.timestamp, "invocation_id": event.invocation_id}
     metadata = event.custom_metadata or {}
-    for tag in ("s1", "fallback", "ollama"):
+    for tag in ("s1", "fallback", "ollama", RULE_TAG):
         if metadata.get(tag):
             base[tag] = metadata[tag]
     payloads: list[dict[str, Any]] = []

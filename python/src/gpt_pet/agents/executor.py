@@ -15,27 +15,31 @@ CANCEL_MARKER and a drive being waited out is stopped, so the tick ends within s
 """
 from __future__ import annotations
 
+import inspect
 import logging
 import math
+import re
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from google.adk.agents.llm_agent import LlmAgent
+from google.adk.models.llm_response import LlmResponse
 from google.adk.tools.mcp_tool.mcp_toolset import McpToolset
+from google.genai import types
 
-from gpt_pet.agents.content import content_config
+from gpt_pet.agents.content import content_config, executor_settings
 from gpt_pet.agents.models import agent_model
-from gpt_pet.goals import STATE_LAST_REPORT, STATE_TICK, GoalInterrupt
+from gpt_pet.goals import REST_STATUS, STATE_CURRENT_GOAL, STATE_LAST_REPORT, STATE_TICK, GoalInterrupt
 from gpt_pet.frames import FrameStore
 from gpt_pet.mcp import make_media_callback
-from gpt_pet.navwait import DriveWait, make_nav_wait_callback
+from gpt_pet.navwait import NULL_DRIVE_M, DriveWait, make_nav_wait_callback
 from gpt_pet.people import ATTENTION_LIMITS, People, PersonWatch, make_attention_wait
 from gpt_pet.places import FAILED_HERE_M
 from gpt_pet.prompts import load_prompt
-from gpt_pet.settings import NavSettings, Settings
+from gpt_pet.settings import BrainSettings, NavSettings, Settings
 
 if TYPE_CHECKING:
-    from gpt_pet.places import Places
+    from gpt_pet.places import Place, Places
     from gpt_pet.stats import RunStats
 
 EXECUTOR_NAME = "executor"
@@ -44,6 +48,30 @@ CANCEL_MARKER = "goal canceled"
 HERE_MARKER = "already here"
 FAILED_MARKER = "failed from here"
 DRIVE_TOOL = "set_nav_goal"
+VIEW_TOOL = "get_current_view"
+MOTION_TOOLS = ("do_rotate", "do_move", "do_look", DRIVE_TOOL)
+"""`[brain] view_after_moves`: these return the view from where the robot then stands."""
+NO_VIEW_OUTCOMES = ("timeout", "canceled", "error")
+"""No view after a drive still running (timeout, or its status unknown) or stopped because the
+owner replaced the goal."""
+LOOK_UP_SENTENCE = re.compile(
+    r'Call do_look\(direction="up"\) to see what a\s+person is doing or what is on a table, then get_current_view again\.'
+)
+"""executor.md's step 5 on looking up, which `[brain] sparing_looks` and `view_after_moves` reword."""
+ALREADY_THERE_MARKER = "Already there"
+RULE_TAG = "rule"
+"""`custom_metadata` tag of a turn a brain rule answered instead of any model (`[brain] here_check`)."""
+DESTINATION_ID = re.compile(r"\b(?:obj|psg):[\w#.|+\-]*\w")
+"""A destination id in a goal's text: "obj:bed#3" and "psg:3" (the robot), "obj:Fridge|-01.50|+00.00|-00.70"
+(the simulator)."""
+VIEW_GUIDANCE = """
+
+Every do_rotate, do_move, do_look and finished drive returns the view from where the robot then
+stands ("view": its destinations and marks, with the camera image). Read it there; do not call
+get_current_view after them."""
+ARRIVAL_GUIDANCE = """
+A drive that arrives ends your stretch: the brain reports it. Do any turn or look the goal needs
+before that drive."""
 PLACES_GUIDANCE = """
 
 The pet remembers places. In a view, "here" marks destinations already within reach (a drive
@@ -193,6 +221,177 @@ def make_tool_budget_callback(
     return before_tool
 
 
+def look_up_step(prompt: str, brain: BrainSettings) -> str:
+    """Pure: executor.md with its look-up sentence reworded for `[brain] sparing_looks` (look up
+    only for a person or a tabletop the goal names) and `view_after_moves` (do_look comes back
+    with the view); as it is with neither."""
+    if not (brain.sparing_looks or brain.view_after_moves):
+        return prompt
+    what = (
+        "only to see what a person in view is doing, or what is on a table or counter the goal names;\n"
+        "   never to explore or to inspect furniture"
+        if brain.sparing_looks
+        else "to see what a person is doing or what is on a table"
+    )
+    then = "its response carries the tilted view" if brain.view_after_moves else "then call get_current_view again"
+    reworded, count = LOOK_UP_SENTENCE.subn(f'Call do_look(direction="up") {what}; {then}.', prompt, count=1)
+    if count != 1:
+        raise ValueError("executor.md no longer has the look-up sentence that [brain] sparing_looks rewords")
+    return reworded
+
+
+# --- goals already met (`[brain] here_check`) -----------------------------------------------
+
+
+def goal_destination_ids(goal: Mapping[str, Any]) -> list[str]:
+    """Pure: the destination ids a goal names (its target_id, then its text), each once, in order."""
+    texts = [str(goal.get("goal") or ""), str(goal.get("success_criteria") or ""), *map(str, goal.get("sub_goals") or [])]
+    found = [str(goal["target_id"])] if goal.get("target_id") else []
+    for text in texts:
+        found += DESTINATION_ID.findall(text)
+    return list(dict.fromkeys(found))
+
+
+def already_there(goal: Mapping[str, Any], places: "Places", tick: int) -> "list[Place] | None":
+    """`[brain] here_check`: the places a goal new this tick is about, when the robot already
+    stands within reach of every one (run 5 spent ticks 6 and 7 on "approach Bed" and "approach
+    Wardrobe" from where they were: 0 m driven). None when the stretch should run: an older goal,
+    a rest, no destination named, a passage (going through is not standing near it) or a person
+    (people move) named, or anything named not within reach."""
+    if goal.get("status") == REST_STATUS or goal.get("created_tick") != tick:
+        return None
+    ids = goal_destination_ids(goal)
+    if not ids or any(not id_.startswith("obj:") for id_ in ids):
+        return None
+    found = [places.destinations.get(id_) for id_ in ids]
+    for place in found:
+        if place is None or place.kind == "passage" or place.label.lower() in places.people_labels or not places.is_here(place.id):
+            return None
+    return [place for place in found if place is not None]
+
+
+def already_there_report(found: "list[Place]") -> str:
+    """The stretch's report when the goal's places are already within reach (`already_there`)."""
+    names = ", ".join(
+        f"{place.label} ({place.id}" + (f", {place.distance_m:g} m away when last seen" if place.distance_m is not None else "") + ")"
+        for place in found
+    )
+    it = "it" if len(found) == 1 else "them"
+    return (
+        f"{ALREADY_THERE_MARKER}: {names} {'is' if len(found) == 1 else 'are'} within reach of where the robot stands, "
+        "so this stretch did nothing (brain rule: no tool was called).\n"
+        "Final nav state: no drive.\n"
+        f"Success criteria: met if they ask to reach or approach {it}; the robot neither moved nor looked. "
+        "Choose a goal somewhere else."
+    )
+
+
+def _has_tool_calls(llm_request: Any) -> bool:
+    return any(part.function_call is not None for content in llm_request.contents or [] for part in content.parts or [])
+
+
+def make_before_model_callback(places: "Places | None", then: Callable[..., Any] | None = None):
+    """The executor's `before_model_callback`: with the places memory, a goal whose places are
+    already within reach ends before any model is called (`already_there`, checked on the
+    stretch's first turn only); every other turn goes to `then` (System 1, when enabled)."""
+
+    async def before_model(callback_context: Any, llm_request: Any) -> LlmResponse | None:
+        if places is not None and not _has_tool_calls(llm_request):
+            state = callback_context.state
+            found = already_there(state.get(STATE_CURRENT_GOAL) or {}, places, int(state.get(STATE_TICK) or 0))
+            if found:
+                report = already_there_report(found)
+                log.info("%s", report.splitlines()[0])
+                return LlmResponse(
+                    content=types.Content(role="model", parts=[types.Part(text=report)]),
+                    custom_metadata={RULE_TAG: {"action": "already there"}},
+                )
+        if then is None:
+            return None
+        result = then(callback_context=callback_context, llm_request=llm_request)
+        return await result if inspect.isawaitable(result) else result
+
+    return before_model
+
+
+# --- the view after a move (`[brain] view_after_moves`) and the end on arrival (`[brain] end_on_arrival`)
+
+
+def wants_view(tool_name: str, response: Mapping[str, Any], interrupt: GoalInterrupt | None = None) -> bool:
+    """Pure: whether the brain takes the view after this call: a move that ran (a failed one too:
+    the robot may have moved part of the way) or a drive that ended, unless the owner is
+    replacing the goal."""
+    if tool_name not in MOTION_TOOLS or (interrupt is not None and interrupt.requested):
+        return False
+    if "error" in response and "result" not in response:  # refused by the brain, or the call raised
+        return False
+    if tool_name == DRIVE_TOOL:
+        drive = response.get("drive")
+        return isinstance(drive, Mapping) and drive.get("outcome") not in NO_VIEW_OUTCOMES
+    return True
+
+
+def arrived(tool_name: str, response: Mapping[str, Any]) -> bool:
+    """Pure: a drive that succeeded and took the robot somewhere (not a null drive, whose
+    destination was within reach already)."""
+    if tool_name != DRIVE_TOOL:
+        return False
+    drive = response.get("drive")
+    if not isinstance(drive, Mapping) or drive.get("outcome") != "succeeded":
+        return False
+    if str(drive.get("note") or "").startswith(ALREADY_THERE_MARKER):
+        return False
+    result = response.get("result") if isinstance(response.get("result"), Mapping) else {}
+    path = result.get("path") if isinstance(result.get("path"), Mapping) else {}
+    planned = path.get("length_m")
+    return not (isinstance(planned, (int, float)) and planned < NULL_DRIVE_M)
+
+
+def stretch_steps(tool_context: Any, args: Any, response: dict[str, Any]) -> list[Any]:
+    """This stretch's tool calls and their responses (System 1's `Step`s), from the session's
+    events of this invocation, with `response` as the answer to the drive still being answered."""
+    from gpt_pet.s1 import DRIVE, Step, tool_steps
+
+    session = getattr(tool_context, "session", None)
+    invocation = getattr(tool_context, "invocation_id", None)
+    contents = [
+        event.content
+        for event in getattr(session, "events", None) or []
+        if event.invocation_id == invocation and event.author == EXECUTOR_NAME and event.content is not None
+    ]
+    steps = tool_steps(contents)
+    pending = next((step for step in reversed(steps) if step.name == DRIVE and step.response is None), None)
+    if pending is None:
+        steps.append(Step(DRIVE, dict(args or {}), response))
+    else:
+        pending.response = response
+    return steps
+
+
+def arrival_report(steps: list[Any], goal: Mapping[str, Any] | None = None, *, marks: bool = False) -> str:
+    """The report of a stretch that a drive's arrival ended (`[brain] end_on_arrival`), in the
+    executor's four lines, written by the brain from the steps and the arrival view. When the
+    goal names the place the drive reached (by id or label), the last line says so."""
+    from gpt_pet.s1 import DRIVE, LOOK, describe, goal_words, latest_view, named_in_goal, sightings
+
+    in_view = ", ".join(sightings(latest_view(steps), marks=marks)) or "nothing notable"
+    did = "; ".join(describe(step) for step in steps if step.name != LOOK) or "drove"
+    drive = next((step for step in reversed(steps) if step.name == DRIVE), None)
+    result = drive.result if drive is not None and isinstance(drive.result, dict) else {}
+    reached = {"id": result.get("destination_id") or (drive.args.get("destination_id") if drive else None), "label": result.get("label")}
+    named = bool(goal) and (
+        (reached["id"] is not None and str(reached["id"]) in goal_destination_ids(goal or {})) or named_in_goal(reached, goal_words(goal or {}))
+    )
+    if named:
+        verdict = (
+            f"Success criteria: likely met: the drive to {reached['label'] or reached['id']}, which the goal names, arrived "
+            "(brain rule; judge from what was seen)."
+        )
+    else:
+        verdict = "Success criteria not judged: the drive arrived, which ends the stretch (brain rule); judge them from what was seen."
+    return f"Saw: {in_view}.\nDid: {did}.\nFinal nav state: succeeded.\n{verdict}"
+
+
 def make_after_tool_callback(
     toolset: McpToolset,
     nav: NavSettings,
@@ -205,11 +404,18 @@ def make_after_tool_callback(
     attention_wait_s: float = 15.0,
     people_settings: Any = None,
     reader: Any = None,
+    brain: BrainSettings | None = None,
 ):
     """The executor's one `after_tool_callback`: the drive wait (set_nav_goal returns once the
     drive is over), else the media conversion, then the places memory, which learns from the
     shaped response and marks it. One composed callback, because ADK uses the first after-tool
-    callback that returns something: a separate observer would never see a waited-out drive."""
+    callback that returns something: a separate observer would never see a waited-out drive.
+
+    With `[brain] view_after_moves`, a move (do_rotate, do_move, do_look, a drive that ended)
+    comes back with the view from where it left the robot ("view", and its image), taken by the
+    brain: run 5 spent 15 of its 26 views on the model asking for one right after a move. With
+    `[brain] end_on_arrival`, a drive that arrives ends the stretch: the brain writes the report
+    from the stretch's steps and the arrival view, and no model is called again."""
     wait_out_drive = make_nav_wait_callback(toolset, nav, on_drive, interrupt, watch)
     wait_for_attention = None
     if people is not None:
@@ -219,25 +425,69 @@ def make_after_tool_callback(
             toolset, people_settings or PeopleSettings(attention_wait_s=attention_wait_s), people, interrupt, reader, watch
         )
     media = make_media_callback(frames)
+    view_after = brain is not None and brain.view_after_moves
+    end_on_arrival = brain is not None and brain.end_on_arrival
+
+    async def observe(response: Any) -> None:
+        """What every view the executor reads goes through besides the places memory: the people
+        memory (and the cue reader)."""
+        if people is None or not isinstance(response, dict) or response.get("isError"):
+            return
+        view = response.get("result") if isinstance(response.get("result"), dict) else None
+        people.saw(view, "executor")
+        if people.reader is not None:
+            parts = response.get("media") or []
+            blob = getattr(parts[0], "inline_data", None) if parts else None
+            if blob is not None and blob.data:
+                await people.glance(view, bytes(blob.data), blob.mime_type)
+
+    async def take_view(tool_context: Any, tick: int) -> dict[str, Any] | None:
+        """The brain's own get_current_view, shaped like one the model asked for (frame stored,
+        people noted, places marked); None when it failed. Outside the flow: no event, no budget."""
+        tools = await toolset.get_tools()
+        view_tool = next((t for t in tools if t.name == VIEW_TOOL), None)
+        if view_tool is None:
+            log.warning("%s is not available; the move returns without a view", VIEW_TOOL)
+            return None
+        try:
+            raw = await view_tool.run_async(args={}, tool_context=tool_context)
+        except Exception as exc:  # noqa: BLE001 - a missed view never fails the move
+            log.warning("the view after the move failed: %s", exc)
+            return None
+        shaped = media(view_tool, {}, tool_context, raw)
+        if not isinstance(shaped, dict) or shaped.get("isError") or not isinstance(shaped.get("result"), dict):
+            log.warning("the view after the move failed: %.200r", shaped.get("result") if isinstance(shaped, dict) else raw)
+            return None
+        await observe(shaped)
+        return places.remember(VIEW_TOOL, {}, shaped, tick) if places is not None else shaped
 
     async def after_tool(tool: Any, args: Any, tool_context: Any, tool_response: Any) -> dict[str, Any] | None:
+        name = str(getattr(tool, "name", ""))
         response = await wait_out_drive(tool, args, tool_context, tool_response)
         if response is None and wait_for_attention is not None:
             response = await wait_for_attention(tool, args, tool_context, tool_response)
         if response is None:
             response = media(tool, args, tool_context, tool_response)
-        if people is not None and getattr(tool, "name", "") == "get_current_view" and isinstance(response, dict) and not response.get("isError"):
-            view = response.get("result") if isinstance(response.get("result"), dict) else None
-            people.saw(view, "executor")
-            if people.reader is not None:
-                parts = response.get("media") or []
-                blob = getattr(parts[0], "inline_data", None) if parts else None
-                if blob is not None and blob.data:
-                    await people.glance(view, bytes(blob.data), blob.mime_type)
-        if places is None or not isinstance(response, dict):
+        if name == VIEW_TOOL:
+            await observe(response)
+        if not isinstance(response, dict):
             return response
         tick = int(tool_context.state.get(STATE_TICK) or 0)
-        return places.remember(str(getattr(tool, "name", "")), args, response, tick)
+        if places is not None:
+            response = places.remember(name, args, response, tick)
+        ends = end_on_arrival and arrived(name, response)
+        if (view_after or ends) and wants_view(name, response, interrupt):
+            view = await take_view(tool_context, tick)
+            if view is not None:
+                response = {**response, "view": view["result"], **({"media": view["media"]} if view.get("media") else {})}
+        if ends:
+            goal = tool_context.state.get(STATE_CURRENT_GOAL)
+            report = arrival_report(stretch_steps(tool_context, args, response), goal if isinstance(goal, Mapping) else None, marks=places is not None)
+            tool_context.state[STATE_LAST_REPORT] = report
+            tool_context.actions.skip_summarization = True  # the response is the stretch's last event
+            log.info("the drive arrived; the stretch ends: %s", report.replace("\n", " | "))
+            response = {**response, "report": report}
+        return response
 
     return after_tool
 
@@ -255,11 +505,13 @@ def build_executor(
     watch: PersonWatch | None = None,
     reader: Any = None,
 ) -> LlmAgent:
-    """`before_model_callback` is System 1 (`gpt_pet.s1`), when enabled;
-    `on_model_error_callback` stands in for a failed Gemini call (`gpt_pet.agents.fallbacks`);
-    `places` is the pet's memory of places (`[brain] places_memory`), which marks every view;
-    `interrupt` ends the tick early when the owner replaces the goal."""
-    prompt = load_prompt("executor")
+    """`before_model_callback` is System 1 (`gpt_pet.s1`), when enabled (with `[brain]
+    here_check`, behind the already-there rule); `on_model_error_callback` stands in for a failed
+    Gemini call (`gpt_pet.agents.fallbacks`); `places` is the pet's memory of places (`[brain]
+    places_memory`), which marks every view; `interrupt` ends the tick early when the owner
+    replaces the goal. The model takes `[model] executor_reasoning_effort` and
+    `executor_image_detail` when they are set."""
+    prompt = look_up_step(load_prompt("executor"), settings.brain)
     if places is not None:
         prompt += PLACES_GUIDANCE + (TARGET_GUIDANCE if settings.brain.map_for_goals else "")
         prompt += FAILED_GUIDANCE if settings.brain.failed_guard else ""
@@ -269,26 +521,33 @@ def build_executor(
         prompt += PEOPLE_GUIDANCE
         if people.social is not None:
             prompt += ENGAGE_GUIDANCE
+    if settings.brain.view_after_moves:
+        prompt += VIEW_GUIDANCE + (ARRIVAL_GUIDANCE if settings.brain.end_on_arrival else "")
+    elif settings.brain.end_on_arrival:
+        prompt += "\n" + ARRIVAL_GUIDANCE
     limits = {**ATTENTION_LIMITS, **settings.tool_limits} if people is not None else dict(settings.tool_limits)
     on_drive = stats.record_drive if stats is not None else None
+    model = executor_settings(settings.model)
+    if settings.brain.here_check and places is not None:
+        before_model_callback = make_before_model_callback(places, before_model_callback)
 
     def instruction(ctx) -> str:  # callable: bypasses `{key}` state templating
         return prompt
 
     return LlmAgent(
         name=EXECUTOR_NAME,
-        model=agent_model(settings.model.executor, settings.model),
+        model=agent_model(settings.model.executor, model),
         description="Executes the current goal with the robot's tools and reports what happened.",
         instruction=instruction,
         tools=[toolset],
         before_tool_callback=make_tool_budget_callback(limits, places, interrupt),
         after_tool_callback=make_after_tool_callback(
             toolset, settings.nav, frames, places, on_drive, interrupt, people, watch, settings.people.attention_wait_s,
-            settings.people, reader,
+            settings.people, reader, settings.brain,
         ),
         output_key=STATE_LAST_REPORT,
         include_contents="none",
-        generate_content_config=content_config(settings.model, settings.model.executor),
+        generate_content_config=content_config(model, settings.model.executor),
         before_model_callback=before_model_callback,
         on_model_error_callback=on_model_error_callback,
     )

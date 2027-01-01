@@ -51,6 +51,7 @@ LOOK = "get_current_view"
 DRIVE = "set_nav_goal"
 TURN = "do_rotate"
 MOVE = "do_move"
+TILT = "do_look"
 TURN_DEGREES = 90
 TURNS = {"turn_left": "RotateLeft", "turn_right": "RotateRight"}
 ALREADY_THERE_M = NULL_DRIVE_M
@@ -214,10 +215,20 @@ def at_limit(steps: list[Step], name: str, limits: Mapping[str, int]) -> bool:
     return limit is not None and used(steps, name) >= limit
 
 
+def step_view(step: Step) -> dict[str, Any] | None:
+    """The view a step brought: a look's result, or the view a move came back with (`[brain]
+    view_after_moves`: the brain looks after every do_rotate, do_move, do_look and finished drive)."""
+    if step.failed or not isinstance(step.response, dict):
+        return None
+    view = step.result if step.name == LOOK else step.response.get("view")
+    return view if isinstance(view, dict) else None
+
+
 def latest_view(steps: list[Step]) -> dict[str, Any] | None:
     for step in reversed(steps):
-        if step.name == LOOK and not step.failed and isinstance(step.result, dict):
-            return step.result
+        view = step_view(step)
+        if view is not None:
+            return view
     return None
 
 
@@ -300,6 +311,11 @@ def describe(step: Step) -> str:
     if step.name == TURN:
         direction = "left" if step.args.get("action") == "RotateLeft" else "right"
         return f"turned {direction} {step.args.get('degrees', TURN_DEGREES)} degrees"
+    if step.name == MOVE:
+        direction = str(step.args.get("action") or "MoveAhead").removeprefix("Move").lower()
+        return f"moved {direction} {step.args.get('moveMagnitude', 1.0)} m"
+    if step.name == TILT:
+        return f"tilted the camera {step.args.get('direction') or 'up'}"
     if step.name == LOOK:
         return "looked"
     if step.name == ATTENTION_TOOL:
@@ -435,8 +451,8 @@ def rule_turn(
         return Turn("escalate", reason="tool budget")
     if last.response is None or last.failed:
         return Turn("escalate", reason="tool error")
-    if last.name == LOOK:
-        return None
+    if last.name == LOOK or step_view(last) is not None:
+        return None  # a view to judge (a move's own, with `[brain] view_after_moves`)
     if last.name in (DRIVE, TURN, MOVE):
         if at_limit(steps, LOOK, limits):
             if scan:
@@ -484,9 +500,10 @@ def people_turn(goal: Mapping[str, Any], steps: list[Step], people: People, limi
         if people.interest_known(person_id) and people.leaving_be(person_id):
             return Turn("call", LOOK) if not at_limit(steps, LOOK, limits) else None
         return Turn("report", text=person_report(steps, people, person_id, marks=marks))
-    if last.name != LOOK or last.failed or not isinstance(last.result, dict):
+    view = step_view(last)
+    if view is None:
         return None
-    in_view = people.in_view(last.result)
+    in_view = people.in_view(view)
     if not in_view:
         if social and not used(steps, ATTENTION_TOOL) and not at_limit(steps, ATTENTION_TOOL, limits):
             # the person is out of view: attention turns toward where they were last seen

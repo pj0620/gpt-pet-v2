@@ -28,7 +28,7 @@ Decide:
   example "go through the open doorway and see the next room", "get a close look at the fridge",
   "find and approach a person". Never repeat a finished goal. Use exact labels from the report.
   If there is no history and no report, a good first goal is: $default_goal
-- sub_goals: optional ordered steps (0 to 3), each a single navigation action.
+- sub_goals: optional ordered steps (0 to 3), each a single navigation action.$sub_goal_note
 - success_criteria: one observable sentence the executor's report can confirm.
 - reasoning: one sentence.
 Answer with JSON only.

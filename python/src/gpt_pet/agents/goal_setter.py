@@ -62,6 +62,16 @@ $drives
 A goal that needs the pet to get somewhere is not done when its drive failed: say "continue"
 (or "abandoned" when it keeps failing)."""
 NO_DRIVES = "- none"
+SPARING_LOOKS_NOTE = (
+    " A camera tilt is not a step: the executor looks up by itself when a person or a tabletop the"
+    "\n  goal names calls for it."
+)
+"""`[brain] sparing_looks`: camera tilts are slow on the robot; run 5's goals all had one."""
+HERE_SECTION = """
+
+Within reach of where the robot stands now (it is already there, so a goal to approach one of
+these is done before it starts; choose somewhere else):
+$here"""
 FAILURE_SECTION = """
 
 A failed drive alone is no reason to abandon a goal: try another route to the same area first
@@ -100,6 +110,10 @@ PEOPLE_SWITCH_ENGAGE = ', or a person wants to interact with the pet (see "Peopl
 log = logging.getLogger("gpt_pet.goal_setter")
 
 
+def _here_distance(place: Any) -> str:
+    return "" if place.distance_m is None else f", {place.distance_m:g} m away when last seen"
+
+
 def _dump(value: Any) -> str:
     if value is None or value == "" or value == [] or value == {}:
         return "none"
@@ -114,12 +128,17 @@ def render_goal_setter_prompt(
     places: "Places | None" = None,
     people: "People | None" = None,
     drives: "Places | None" = None,
+    here: "Places | None" = None,
 ) -> str:
-    """`drives`: the places memory whose drive log the prompt shows (`[brain] drive_check`)."""
+    """`drives`: the places memory whose drive log the prompt shows (`[brain] drive_check`);
+    `here`: the one whose places within reach it lists (`[brain] here_check`)."""
     template = Template(load_prompt("goal_setter"))
     section = Template(PLACES_SECTION).substitute(summary="\n".join(places.summary())) if places is not None else ""
     if drives is not None and drives.last_stretch() is not None:
         section += Template(DRIVES_SECTION).substitute(drives="\n".join(drives.drive_lines()) or NO_DRIVES)
+    within = [p for p in here.here_now() if p.kind != "passage"] if here is not None else []  # going through is not being near
+    if within:
+        section += Template(HERE_SECTION).substitute(here="\n".join(f"- {p.label} ({p.id})" + _here_distance(p) for p in within))
     seen_people = people.summary() if people is not None else []
     switch = PEOPLE_SWITCH if seen_people else ""
     if seen_people and people.social is not None:
@@ -141,6 +160,7 @@ def render_goal_setter_prompt(
         people_switch=switch,
         max_goal_attempts=str(settings.brain.max_goal_attempts),
         default_goal=settings.brain.default_goal,
+        sub_goal_note=SPARING_LOOKS_NOTE if settings.brain.sparing_looks else "",
     )
 
 
@@ -186,15 +206,16 @@ def build_goal_setter(
     on_map: Callable[[], None] | None = None,
     people: "People | None" = None,
     drives: "Places | None" = None,
+    here: "Places | None" = None,
 ) -> LlmAgent:
     """`before_model_callback` is System 1's gate (`gpt_pet.s1`), when enabled;
     `on_model_error_callback` stands in for a failed Gemini call (`gpt_pet.agents.fallbacks`).
     `places` adds what the pet has done to the prompt and lets goals name a target;
     `map_proxy` shows Gemini the map (both `[brain] map_for_goals`); `drives` shows it the last
-    stretch's drives (`[brain] drive_check`)."""
+    stretch's drives (`[brain] drive_check`); `here`, the places within reach (`[brain] here_check`)."""
 
     def instruction(ctx: ReadonlyContext) -> str:
-        return render_goal_setter_prompt(ctx.state, settings, places, people, drives)
+        return render_goal_setter_prompt(ctx.state, settings, places, people, drives, here)
 
     map_callback = make_map_callback(map_proxy, on_map) if map_proxy is not None else None
     callbacks = [cb for cb in (before_model_callback, map_callback) if cb is not None]

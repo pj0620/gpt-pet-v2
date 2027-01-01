@@ -133,6 +133,7 @@ def build_brain(settings: Settings, frames: FrameStore | None = None, stats: Run
         on_map=stats.record_map_shown,
         people=people,
         drives=places if settings.brain.drive_check else None,
+        here=places if settings.brain.here_check else None,
     )
     known_target = None
     if goal_places is not None:

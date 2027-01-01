@@ -30,8 +30,11 @@ from gpt_pet.s1 import (
     met_question_due,
     parse_answer,
     policy_turn,
+    describe,
+    latest_view,
     rule_turn,
     scan_turn,
+    step_view,
     tool_steps,
 )
 from gpt_pet.settings import load_settings
@@ -336,3 +339,20 @@ def test_the_owner_s_queued_goal_starts_without_asking_a_model() -> None:
     assert owner_goal_decision({"current_goal": rest_record(3), "pending_goals": pending}).goal == "find the owner and say hi"
     assert owner_goal_decision({"current_goal": GOAL, "pending_goals": pending}) is None  # a goal in progress: the model judges it
     assert owner_goal_decision({"current_goal": None, "pending_goals": []}) is None
+
+
+def test_a_move_that_came_back_with_its_view_counts_as_a_look() -> None:
+    """`[brain] view_after_moves`: the brain looks after every move, so S1 reads that view and
+    does not spend a call asking for another one."""
+    moved = {**turn().response, "view": {**VIEW, "agent": {"x": 1.0, "z": 2.0, "yaw": 180.0}}}
+    steps = [look(), Step("do_rotate", {"action": "RotateLeft", "degrees": 90}, moved)]
+    assert latest_view(steps) == moved["view"] and step_view(steps[-1]) == moved["view"]
+    assert rule_turn(GOAL, steps, LIMITS) is None  # a view to judge, not a look to take
+    assert rule_turn(GOAL, [look(), turn()], LIMITS) == Turn("call", "get_current_view")  # without one, as before
+    refused = Step("do_rotate", {"action": "RotateLeft"}, {"error": f"{BUDGET_MARKER}: do_rotate", "view": VIEW})
+    assert step_view(refused) is None
+
+
+def test_moves_and_tilts_are_described_in_reports() -> None:
+    assert describe(Step("do_move", {"action": "MoveBack", "moveMagnitude": 0.5}, {"result": "Moved", "isError": False})) == "moved back 0.5 m"
+    assert describe(Step("do_look", {"direction": "up"}, {"result": "tilt 16", "isError": False})) == "tilted the camera up"

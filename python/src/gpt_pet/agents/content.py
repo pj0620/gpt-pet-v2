@@ -34,6 +34,17 @@ def http_options(model: ModelSettings) -> types.HttpOptions | None:
     return types.HttpOptions(timeout=timeout, retry_options=retry)
 
 
+def executor_settings(model: ModelSettings) -> ModelSettings:
+    """The model settings the executor runs with: the shared ones, with `executor_reasoning_effort`
+    and `executor_image_detail` in place of `reasoning_effort` and `image_detail` when they are set."""
+    update = {
+        key: value
+        for key, value in (("reasoning_effort", model.executor_reasoning_effort), ("image_detail", model.executor_image_detail))
+        if value
+    }
+    return model.model_copy(update=update) if update else model
+
+
 def content_config(model: ModelSettings, name: str = "") -> types.GenerateContentConfig:
     """The config for the agent whose model is `name`; Gemini models get `[model] reasoning_effort`
     as their thinking level and `image_detail` as their media resolution (which also covers the

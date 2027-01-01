@@ -176,3 +176,19 @@ def test_attach_reads_the_portal_stream_and_records_from_its_first_snapshot(tmp_
     view = records[1]
     assert view["by"] == "rules" and view["people"][0]["id"] == "obj:person_0" and (directory / view["frame"]).stat().st_size > 1000
     assert records[2]["tool"] == "set_attention" and records[3]["result"] == {"state": "framed"}
+
+
+def test_a_moves_own_view_and_the_brains_arrival_report_are_recorded(tmp_path) -> None:
+    """`[brain] view_after_moves` and `end_on_arrival`: the view a drive came back with is a view
+    record (`by` auto), and the report the brain wrote is a text record."""
+    trace = TraceRecorder(tmp_path / "run", url=None)
+    trace.event(call_event("c1", "set_nav_goal", {"destination_id": "psg:3"}), 2)
+    report = "Saw: doorway (3.2 m).\nDid: drove to doorway (succeeded after 7.1 s).\nFinal nav state: succeeded."
+    arrived = {"result": {"goal_id": "g1"}, "isError": False, "drive": {"outcome": "succeeded", "waited_s": 7.1}, "view": VIEW, "report": report}
+    trace.event(response_event("c1", "set_nav_goal", arrived, image=jpeg()), 2)
+    trace.close()
+    _, records = load(tmp_path / "run")
+    assert [r["type"] for r in records] == ["call", "result", "view", "text"]
+    assert records[1]["drive"]["outcome"] == "succeeded" and "view" not in records[1]
+    assert records[2]["by"] == "auto" and records[2]["frame"] == "frames/00001-t2.jpg" and records[2]["agent"]["x"] == 3.0
+    assert records[3] == {**records[3], "author": "executor", "by": "rules", "text": report}

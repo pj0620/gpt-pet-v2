@@ -57,3 +57,32 @@ def test_the_map_joins_the_last_user_turn_without_touching_the_original() -> Non
     assert turn.parts[2].inline_data.data == PNG and turn.parts[2].inline_data.mime_type == "image/png"
     [alone] = with_map([], PNG, "image/png")
     assert alone.role == "user" and alone.parts[0].text == MAP_CAPTION
+
+
+def test_with_the_here_check_the_prompt_lists_the_objects_within_reach() -> None:
+    settings = load_settings("real")
+    places = Places(here_m=1.0, started=0.0)
+    view = {
+        "agent": {"x": 0.0, "z": 0.0, "yaw": 0.0},
+        "destinations": [
+            {"id": "obj:bed#3", "kind": "object", "label": "Bed", "distance_m": 0.8},
+            {"id": "psg:3", "kind": "passage", "label": "doorway", "distance_m": 0.4},
+            {"id": "obj:wardrobe#1", "kind": "object", "label": "Wardrobe", "distance_m": 2.9},
+        ],
+    }
+    places.remember("get_current_view", {}, {"result": view, "isError": False}, tick=5)
+    assert "Within reach of where the robot stands now" not in render_goal_setter_prompt({STATE_CURRENT_GOAL: None}, settings)
+    prompt = render_goal_setter_prompt({STATE_CURRENT_GOAL: None}, settings, here=places)
+    assert "Within reach of where the robot stands now (it is already there" in prompt
+    assert "- Bed (obj:bed#3), 0.8 m away when last seen" in prompt
+    assert "psg:3" not in prompt and "Wardrobe" not in prompt  # going through a doorway is not being near it
+    assert prompt.index("Within reach") < prompt.index("Decide:")
+
+
+def test_with_sparing_looks_sub_goals_leave_camera_tilts_out() -> None:
+    settings = load_settings("sim")
+    assert "$sub_goal_note" not in render_goal_setter_prompt({STATE_CURRENT_GOAL: None}, settings)
+    assert "A camera tilt is not a step" not in render_goal_setter_prompt({STATE_CURRENT_GOAL: None}, settings)
+    sparing = settings.model_copy(update={"brain": settings.brain.model_copy(update={"sparing_looks": True})})
+    prompt = render_goal_setter_prompt({STATE_CURRENT_GOAL: None}, sparing)
+    assert "each a single navigation action. A camera tilt is not a step" in prompt
