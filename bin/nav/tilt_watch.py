@@ -3,10 +3,10 @@
 
 Prints /tilt_guard/status whenever it changes and once a second, with the raw IMU's pitch/roll/tilt
 computed the guard's way (tilt_gate.py), so a reading can be checked against the robot in front of
-you. With --record FILE every IMU sample goes to a CSV (t,ax,ay,az; t in seconds from the first
-sample) for python/tests/data/imu/: record one at rest (level.csv), one lifting the front by hand
-and setting it down (lift.csv), one driving over a door threshold (threshold.csv), one driving onto
-a book (book.csv).
+you. With --record FILE every IMU sample goes to a CSV (t,ax,ay,az,gx,gy,gz; t in seconds from the
+first sample, the gyro in rad/s) for python/tests/data/imu/: record one at rest (level.csv), one
+lifting the front by hand and setting it down (lift.csv), one driving over a door threshold
+(threshold.csv), one driving onto a book (book.csv). The two oldest (level, lift) have no gyro.
 
 Usage: tilt_watch.py [--record FILE] [--seconds N]   (source bin/mac_env.sh or the ROS env first)
 """
@@ -38,21 +38,21 @@ def main():
     latest = {"status": None, "imu": None, "samples": 0}
     out = open(args.record, "w", encoding="utf-8") if args.record else None
     if out:
-        out.write("t,ax,ay,az\n")
+        out.write("t,ax,ay,az,gx,gy,gz\n")
     first = []
 
     def on_status(msg):
         latest["status"] = msg.data
 
     def on_imu(msg):
-        a = msg.linear_acceleration
+        a, g = msg.linear_acceleration, msg.angular_velocity
         now = time.monotonic()
         if not first:
             first.append(now)
         latest["imu"] = (a.x, a.y, a.z)
         latest["samples"] += 1
         if out:
-            out.write(f"{now - first[0]:.4f},{a.x:.5f},{a.y:.5f},{a.z:.5f}\n")
+            out.write(f"{now - first[0]:.4f},{a.x:.5f},{a.y:.5f},{a.z:.5f},{g.x:.5f},{g.y:.5f},{g.z:.5f}\n")
 
     latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL, history=HistoryPolicy.KEEP_LAST)
     node.create_subscription(String, "/tilt_guard/status", on_status, latched)

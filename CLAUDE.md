@@ -112,6 +112,8 @@ dropped SSH session kills it otherwise. `client.launch.py` takes `foxglove:=fals
 - Tilt guard: `tilt_guard` (bot_ws `startup/scripts/tilt_guard.py`, config `tilt_guard.yaml`) sits
   between `/cmd_vel` and the controller (`/cmd_vel_safe`) and zeros every command while the IMU says
   the body is tilted (a wheel on something, or lifted); only the command reversing the climb passes.
+  It does not read the accelerometer while the gyro says the robot turns on the spot, or for 0.5 s
+  after: turning shakes the accelerometer into 8-12 degrees of false tilt.
   Status on `/tilt_guard/status`; `bin/nav/tilt_watch.py` shows and records it.
 
 Full URDF: `ros2_ws/src/bot_ws/src/startup/urdf/gptpet.xacro`

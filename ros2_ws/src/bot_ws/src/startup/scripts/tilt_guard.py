@@ -37,14 +37,17 @@ from std_msgs.msg import String  # noqa: E402
 LIVE_PARAMS = (
     "stop_deg", "clear_deg", "dwell_s", "hold_s", "clear_s", "filter_tau_s", "level_offset_deg",
     "imu_timeout_s", "escape", "escape_max_speed", "escape_max_turn", "onset_memory_s", "forward_axis",
+    "turn_hold_rad_s", "turn_hold_after_s", "turn_hold_max_speed",
 )
 
 
 def _validate(p: GateParams) -> str:
     if not 0.0 < p.clear_deg < p.stop_deg:
         return "need 0 < clear_deg < stop_deg"
-    if min(p.dwell_s, p.hold_s, p.clear_s, p.filter_tau_s, p.onset_memory_s) < 0.0:
+    if min(p.dwell_s, p.hold_s, p.clear_s, p.filter_tau_s, p.onset_memory_s, p.turn_hold_after_s) < 0.0:
         return "times must be >= 0"
+    if p.turn_hold_rad_s < 0.0 or p.turn_hold_max_speed < 0.0:
+        return "turn_hold_rad_s and turn_hold_max_speed must be >= 0 (turn_hold_rad_s 0 reads every sample)"
     if p.imu_timeout_s <= 0.0 or p.escape_max_speed <= 0.0 or p.escape_max_turn <= 0.0:
         return "imu_timeout_s, escape_max_speed and escape_max_turn must be > 0"
     if len(p.level_offset_deg) != 2:
@@ -119,7 +122,7 @@ class TiltGuard(Node):
 
     def _on_imu(self, msg: Imu):
         a = msg.linear_acceleration
-        self.gate.imu(time.monotonic(), a.x, a.y, a.z)
+        self.gate.imu(time.monotonic(), a.x, a.y, a.z, msg.angular_velocity.z)
         self._flush()
 
     def _on_cmd(self, msg: Twist):

@@ -3,8 +3,10 @@
 Exact geometry, the stop/release timing and the escape rule on constructed samples, then the real
 robot's IMU recordings in tests/data/imu/ (made on the robot with `bin/nav/tilt_watch.py --record`):
 level.csv (idle on the floor) must never stop the robot; lift.csv (the front lifted by hand, held,
-set down) must stop while lifted and release once it is down. The recordings carry the sensor's
-real noise; until they exist those tests are skipped, not faked.
+set down) must stop while lifted and release once it is down; turns.csv (4 minutes of the brain
+driving the robot around people, with the gyro) must not stop it, though it did 4 times before the
+turn hold. The recordings carry the sensor's real noise; until they exist those tests are skipped,
+not faked.
 """
 from __future__ import annotations
 
@@ -31,6 +33,7 @@ _spec.loader.exec_module(tilt_gate)
 GateParams, TiltGate, Twist3 = tilt_gate.GateParams, tilt_gate.TiltGate, tilt_gate.Twist3
 LEVEL = GateParams(level_offset_deg=(0.0, 0.0))
 FORWARD = Twist3(vx=0.1)
+ROBOT_HOLD_AFTER = LEVEL.turn_hold_after_s
 
 
 def gravity(pitch_deg: float, roll_deg: float) -> tuple[float, float, float]:
@@ -39,14 +42,15 @@ def gravity(pitch_deg: float, roll_deg: float) -> tuple[float, float, float]:
     return G * math.sin(p), G * math.cos(p) * math.sin(r), G * math.cos(p) * math.cos(r)
 
 
-def feed(gate: TiltGate, t0: float, seconds: float, pitch: float = 0.0, roll: float = 0.0, cmd: Twist3 | None = None) -> float:
-    """Samples at 50 Hz for `seconds` from t0 at a steady attitude, with a command relayed every
-    0.1 s when given; returns the time reached."""
+def feed(gate: TiltGate, t0: float, seconds: float, pitch: float = 0.0, roll: float = 0.0, cmd: Twist3 | None = None,
+         gz: float | None = None) -> float:
+    """Samples at 50 Hz for `seconds` from t0 at a steady attitude (and yaw rate `gz`, rad/s, when
+    given), with a command relayed every 0.1 s when given; returns the time reached."""
     t = t0
     steps = int(round(seconds * HZ))
     for i in range(steps):
         t = t0 + (i + 1) / HZ
-        gate.imu(t, *gravity(pitch, roll))
+        gate.imu(t, *gravity(pitch, roll), gz)
         if cmd is not None and i % 5 == 0:
             gate.command(t, cmd)
     return t
@@ -158,6 +162,78 @@ def test_a_silent_imu_that_returns_tilted_becomes_a_tilt_stop():
     assert gate.stopped and gate.reason == "tilt"
 
 
+def test_a_silent_imu_that_returns_between_the_release_and_stop_angles_releases():
+    """Run 8, 2026-12-31: the IMU fell silent during a drive that read 5 deg; the release angle (4)
+    turned the blip into a tilt stop that ended the drive. A reading that does not stop a running
+    robot must not keep a stopped one."""
+    gate = TiltGate(LEVEL, 0.0)
+    t = feed(gate, 0.0, 1.0, pitch=5.0, cmd=FORWARD)
+    assert not gate.stopped
+    gate.check(t + 1.2)
+    assert gate.reason == "imu_silent"
+    feed(gate, t + 1.2, 0.1, pitch=5.0)
+    assert not gate.stopped
+    assert gate.command(t + 1.4, FORWARD) == (FORWARD, True)
+
+
+def test_a_silent_imu_during_a_tilt_stop_keeps_the_tilt_stop():
+    gate = TiltGate(LEVEL, 0.0)
+    t = feed(gate, 0.0, 0.5, cmd=FORWARD)
+    t = feed(gate, t, 1.0, pitch=12.0, cmd=FORWARD)
+    assert gate.stopped and gate.reason == "tilt"
+    t = feed(gate, t, 1.0, pitch=5.0)  # backing off: under the stop angle, over the release angle
+    gate.check(t + 1.2)
+    assert gate.reason == "imu_silent"
+    feed(gate, t + 1.2, 0.1, pitch=5.0)
+    assert gate.stopped and gate.reason == "tilt"
+
+
+def test_a_turn_on_the_spot_is_not_read_as_a_tilt():
+    """Turning shakes the accelerometer (9-11 deg at 1 rad/s) while the body stays level; the last
+    reading before the turn stands until turn_hold_after_s after it."""
+    gate = TiltGate(LEVEL, 0.0)
+    t = feed(gate, 0.0, 1.0, cmd=Twist3(wz=1.0), gz=0.0)
+    t = feed(gate, t, 2.0, pitch=10.0, cmd=Twist3(wz=1.0), gz=1.0)
+    assert not gate.stopped and gate.holding and gate.tilt == pytest.approx(0.0, abs=0.01)
+    t = feed(gate, t, 0.4, cmd=Twist3(), gz=0.0)
+    assert gate.holding, "still inside turn_hold_after_s"
+    feed(gate, t, 1.0, cmd=Twist3(), gz=0.0)
+    assert not gate.holding and not gate.stopped and gate.stops == 0
+
+
+def test_a_tilt_from_a_turn_on_the_spot_is_caught_when_the_turn_ends():
+    gate = TiltGate(LEVEL, 0.0)
+    t = feed(gate, 0.0, 1.0, gz=0.0)
+    t = feed(gate, t, 2.0, pitch=10.0, cmd=Twist3(wz=1.0), gz=1.0)
+    assert not gate.stopped
+    end = t
+    feed(gate, t, 1.5, pitch=10.0, gz=0.0)  # the turn ended on something: still tilted
+    assert gate.stopped and gate.reason == "tilt"
+    rise = LEVEL.filter_tau_s * math.log(10.0 / (10.0 - LEVEL.stop_deg))  # the filter from 0 to stop_deg
+    assert gate.since - end <= ROBOT_HOLD_AFTER + rise + LEVEL.dwell_s + 0.05
+
+
+def test_a_drive_that_turns_is_read():
+    gate = TiltGate(LEVEL, 0.0)
+    t = feed(gate, 0.0, 1.0, cmd=FORWARD, gz=0.0)
+    feed(gate, t, 1.0, pitch=10.0, cmd=Twist3(vx=0.1, wz=0.5), gz=0.5)
+    assert gate.stopped and gate.reason == "tilt" and not gate.holding
+
+
+def test_a_sensor_without_a_gyro_reads_every_sample():
+    gate = TiltGate(LEVEL, 0.0)
+    t = feed(gate, 0.0, 1.0, cmd=Twist3(wz=1.0))
+    feed(gate, t, 1.0, pitch=10.0, cmd=Twist3(wz=1.0))
+    assert gate.stopped
+
+
+def test_the_turn_hold_is_off_at_zero():
+    gate = TiltGate(GateParams(level_offset_deg=(0.0, 0.0), turn_hold_rad_s=0.0), 0.0)
+    t = feed(gate, 0.0, 1.0, cmd=Twist3(wz=1.0), gz=1.0)
+    feed(gate, t, 1.0, pitch=10.0, cmd=Twist3(wz=1.0), gz=1.0)
+    assert gate.stopped
+
+
 def test_parameters_change_live():
     gate = TiltGate(LEVEL, 0.0)
     t = feed(gate, 0.0, 1.0, pitch=5.0, cmd=FORWARD)
@@ -174,8 +250,9 @@ ROBOT = GateParams(forward_axis="y", level_offset_deg=(0.7, 0.6))
 """The robot's own mounting (config/tilt_guard.yaml): the ICM20948's +y points forward."""
 
 
-def _replay(name: str, params: GateParams) -> tuple[TiltGate, list[tuple[float, bool, float, float]]]:
-    """Feed a recording through a gate; the trace holds (t, stopped, front-up pitch, tilt) per sample."""
+def _replay(name: str, params: GateParams, gyro: bool = True) -> tuple[TiltGate, list[tuple[float, bool, float, float]]]:
+    """Feed a recording through a gate (with its yaw rate when it has one and `gyro`); the trace
+    holds (t, stopped, front-up pitch, tilt) per sample."""
     path = DATA / name
     if not path.is_file():
         pytest.skip(f"no recording {path.relative_to(ROOT)} yet: make it on the robot with bin/nav/tilt_watch.py --record")
@@ -184,7 +261,9 @@ def _replay(name: str, params: GateParams) -> tuple[TiltGate, list[tuple[float, 
     with path.open(encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
             t = float(row["t"])
-            gate.imu(t, float(row["ax"]), float(row["ay"]), float(row["az"]))
+            gz = float(row["gz"]) if gyro and row.get("gz") else None
+            gate.imu(t, float(row["ax"]), float(row["ay"]), float(row["az"]), gz)
+            gate.check(t)
             trace.append((t, gate.stopped, gate.pitch or 0.0, gate.tilt or 0.0))
     assert trace, f"{name} is empty"
     return gate, trace
@@ -216,3 +295,15 @@ def test_recorded_lift_of_the_front_reads_as_pitch_up_and_stops():
     lowered = [t for t, _, _, tilt in trace if t > crossing and tilt < ROBOT.clear_deg]
     if lowered and end_t - lowered[0] >= ROBOT.clear_s + ROBOT.hold_s:
         assert not end_stopped, "set down level for long enough, yet still stopped"
+
+
+def test_recorded_turns_around_people_do_not_stop():
+    """2026-12-31 23:28-23:32: the brain turning and driving the robot near people (recorded from
+    pj-ubuntu, accelerometer and gyro). Without the turn hold the gate stops 4 times, each during a
+    turn on the spot at about 1 rad/s that the gyro shows level within a degree or so."""
+    without, _ = _replay("turns.csv", ROBOT, gyro=False)
+    assert without.stops >= 3, f"the recording should show the false stops it was kept for ({without.stops})"
+    gate, trace = _replay("turns.csv", ROBOT)
+    assert gate.stops == 0, f"the guard stopped {gate.stops} times on turns (peak tilt {gate.peak_deg:.1f} deg)"
+    peak = max(tilt for t, _, _, tilt in trace if t > 1.0)  # the filter starts on the first sample, mid-turn
+    assert peak < ROBOT.stop_deg - 2.0, f"peak reading {peak:.1f} deg leaves too little margin to the stop angle"

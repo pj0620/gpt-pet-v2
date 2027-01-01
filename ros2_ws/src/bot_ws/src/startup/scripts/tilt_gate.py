@@ -12,6 +12,11 @@ Sign conventions: pitch > 0 when the front is higher than the back, roll > 0 whe
 higher than the right; `forward_axis` says which IMU axis points forward (on GPTPet the ICM20948's
 +y does, found 2026-12-01: lifting the front read as +y; z is up either way). `tilt` is the angle
 between the body's up axis and vertical, whatever the direction, and needs no axis mapping.
+
+Turning on the spot shakes the accelerometer: at 1 rad/s it reads 9-11 deg of tilt while the gyro
+shows the body within a degree of level (measured 2026-12-31). So while the gyro says the robot
+turns on the spot, and for a moment after, the gate keeps its last reading instead of reading the
+accelerometer. A drive is always read, because drives are what climb things.
 """
 from __future__ import annotations
 
@@ -51,6 +56,14 @@ class GateParams:
     forward_axis: str = "x"
     """Which IMU axis points along the robot's forward direction: "x", "y", "-x" or "-y" (z is up).
     Only the pitch/roll labels depend on it; the tilt and the decisions do not."""
+    turn_hold_rad_s: float = 0.1
+    """While the gyro's yaw rate is above this and the robot turns on the spot, the accelerometer
+    is not read; the last reading stands. On 2026-12-31 the guard stopped 8 turns in 12 minutes on
+    readings of 8-12 deg that the gyro did not confirm. 0 always reads it."""
+    turn_hold_after_s: float = 0.5
+    """... and for this long after the turn: the body rocks as it stops."""
+    turn_hold_max_speed: float = 0.05
+    """A command faster than this (m/s) makes a turn a drive, and drives are read."""
 
 
 FORWARD_AXES = ("x", "y", "-x", "-y")
@@ -148,6 +161,12 @@ class TiltGate:
         self._under_since: Optional[float] = None
         self._last_cmd: Optional[Twist3] = None
         self._last_cmd_t: Optional[float] = None
+        self._cmd: Optional[Twist3] = None  # the latest command of any kind, zeros too
+        self._cmd_t: Optional[float] = None
+        self._turn_t: Optional[float] = None  # the last sample that turned on the spot
+        self._silent_in_tilt = False  # the IMU went silent during a tilt stop
+        self.holding = False
+        """The last sample was not read: the robot turns on the spot, or just did."""
 
     def set_params(self, params: GateParams) -> None:
         self.params = params
@@ -171,32 +190,49 @@ class TiltGate:
     def escape(self) -> Optional[str]:
         return escape_label(self.onset) if self.stopped and self.reason == "tilt" and self.params.escape else None
 
-    def imu(self, t: float, ax: float, ay: float, az: float) -> None:
+    def imu(self, t: float, ax: float, ay: float, az: float, gz: Optional[float] = None) -> None:
+        """One sample: the accelerometer (m/s^2) and, from a sensor that has a gyro, the yaw rate
+        (rad/s about the up axis). Without `gz` every sample is read."""
         angles = angles_deg(ax, ay, az, self.params.forward_axis)
         if angles is None:
             return  # not gravity: ignored, and the silence timer keeps running
         pitch, roll = angles
         tau = self.params.filter_tau_s
-        if self._pitch_f is None or self.last_imu_t is None or t - self.last_imu_t > 2.0 * self.params.imu_timeout_s or tau <= 0.0:
-            alpha = 1.0  # first sample, or the first after a gap: restart the filter
-        else:
-            dt = max(0.0, t - self.last_imu_t)
-            alpha = dt / (tau + dt)
-        self._pitch_f = pitch if self._pitch_f is None else self._pitch_f + alpha * (pitch - self._pitch_f)
-        self._roll_f = roll if self._roll_f is None else self._roll_f + alpha * (roll - self._roll_f)
+        restart = self._pitch_f is None or self.last_imu_t is None or t - self.last_imu_t > 2.0 * self.params.imu_timeout_s
+        if gz is not None and abs(gz) > self.params.turn_hold_rad_s > 0.0 and self._on_the_spot(t):
+            self._turn_t = t
+        self.holding = not restart and self._turn_t is not None and t - self._turn_t <= self.params.turn_hold_after_s
+        if not self.holding:
+            if restart or tau <= 0.0:
+                alpha = 1.0  # first sample, or the first after a gap: restart the filter
+            else:
+                dt = max(0.0, t - self.last_imu_t)
+                alpha = dt / (tau + dt)
+            self._pitch_f = pitch if self._pitch_f is None else self._pitch_f + alpha * (pitch - self._pitch_f)
+            self._roll_f = roll if self._roll_f is None else self._roll_f + alpha * (roll - self._roll_f)
         self.last_imu_t = t
         if self.stopped and self.reason == "imu_silent":
-            # the sensor is back: level means go, tilted means a tilt stop from here on
-            if (self.tilt or 0.0) < self.params.clear_deg:
+            # The sensor is back. A reading that would not stop a running robot releases it (a
+            # drive reads 4-6 deg at times, so the release angle would turn a blip into a stop);
+            # above the stop angle, or when the silence came during a tilt stop, it is a tilt stop.
+            if not self._silent_in_tilt and (self.tilt or 0.0) <= self.params.stop_deg:
                 self._release(t)
             else:
                 self.reason = "tilt"
         self._decide(t)
 
+    def _on_the_spot(self, t: float) -> bool:
+        """No drive is commanded: the latest command (within onset_memory_s) moves the robot slower
+        than turn_hold_max_speed, or there is none."""
+        if self._cmd is None or self._cmd_t is None or t - self._cmd_t > self.params.onset_memory_s:
+            return True
+        return math.hypot(self._cmd.vx, self._cmd.vy) < self.params.turn_hold_max_speed
+
     def check(self, t: float) -> None:
         """Time-only checks (the node's timer): the IMU's silence."""
         last = self.last_imu_t if self.last_imu_t is not None else self._created
         if t - last > self.params.imu_timeout_s and self.reason != "imu_silent":
+            self._silent_in_tilt = self.stopped and self.reason == "tilt"
             self._stop(t, "imu_silent")
 
     def _decide(self, t: float) -> None:
@@ -252,6 +288,7 @@ class TiltGate:
         """The command to pass on and whether it is the caller's own. Zeros always pass; while
         stopped only the escape passes (clamped); anything else becomes zeros."""
         self.check(t)
+        self._cmd, self._cmd_t = cmd, t
         if cmd.is_zero():
             return Twist3(), True
         if not self.stopped:
@@ -277,6 +314,7 @@ class TiltGate:
             "since_s": None if self.since is None else round(t - self.since, 1),
             "blocked_cmds": self.blocked_cmds,
             "imu_age_s": None if self.last_imu_t is None else round(t - self.last_imu_t, 2),
+            "turn_hold": self.holding,
             "stops": self.stops,
             "stop_deg": self.params.stop_deg,
             "clear_deg": self.params.clear_deg,

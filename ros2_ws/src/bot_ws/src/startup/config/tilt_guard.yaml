@@ -33,6 +33,14 @@ tilt_guard:
     escape_max_speed: 0.1  # m/s
     escape_max_turn: 0.5   # rad/s
     onset_memory_s: 1.0
+    # Turning on the spot shakes the accelerometer: on 2026-12-31 turns at 1 rad/s read 8-12 deg
+    # for a second while the gyro showed the body within 1 deg of level, and the guard stopped 8
+    # turns in 12 minutes. While the gyro's yaw rate is above turn_hold_rad_s and no command drives
+    # faster than turn_hold_max_speed, and for turn_hold_after_s after, the last reading stands.
+    # Replaying that recording: no stops, peak 4.3 deg (was 4 stops, peak 11.1 deg).
+    turn_hold_rad_s: 0.1     # 0.0 reads every sample
+    turn_hold_after_s: 0.5
+    turn_hold_max_speed: 0.05  # m/s; a faster command is a drive, and drives are read
     imu_topic: /imu/data_raw
     cmd_in: /cmd_vel
     cmd_out: /cmd_vel_safe
