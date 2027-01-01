@@ -270,11 +270,38 @@ class PeopleSettings(_Strict):
     memory_file: str = ""
     """Keep what the pet learns about people (who to leave be, which cues meant interest) in this
     JSON file across sessions; empty: in memory only. Relative paths are from the config dir."""
+    social_dog: bool = False
+    """A social dog, not a cataloguer of rooms (the user, 2026-12-31: "it spends a lot of time
+    seeing objects then going to get a closer look at them"): the goal setter's prompt is
+    `goal_setter_social.md`: look for people room by room, greet whoever it finds, play with those
+    who want to, leave the others be and come back to them later; objects are never goals. The
+    brain's own turn to a person greets them (`set_attention` with `greet`), and the interest check
+    also runs on goals about people whose interest is unknown. Best with `engage`."""
+    same_person_s: float = Field(0.0, ge=0)
+    """A person id first seen within this many seconds of another person's last sighting, and not
+    in the same view, is taken for that person. The robot's detector gives someone who moved more
+    than 1 m a new id (gpt-pet-mcp PERSON_REID_M; run 6 logged four person ids in six minutes, one
+    of them a reflection in a mirror), which would make the pet greet the same person again and
+    again. 0: every id is its own person (the simulator's person keeps one id)."""
+    standoff_m: float | None = Field(None, ge=0.7, le=2.0)
+    """How far from a person the brain's own `set_attention` calls stand; unset: the server's
+    1.3 m. The robot's head tilts up only 18 degrees, so at 1.3 m its frame ends at chest height."""
 
     @field_validator("labels", mode="before")
     @classmethod
     def _parse_labels(cls, value: Any) -> Any:
         return _split_csv(value)
+
+    @field_validator("standoff_m", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: Any) -> Any:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @model_validator(mode="after")
+    def _social_dog_needs_people(self) -> "PeopleSettings":
+        if self.social_dog and not self.enabled:
+            raise ValueError("[people] social_dog needs [people] enabled")
+        return self
 
 
 class FeatureSettings(_Strict):

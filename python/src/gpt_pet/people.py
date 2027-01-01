@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import re
 import time
 from collections.abc import Callable, Iterable, Mapping
@@ -88,6 +89,15 @@ STRONG_CUES = frozenset({"wave", "beckon", "clap", "crouch"})
 """Cues that end a leave-be on a glance ("reach" is too easily someone working at a table)."""
 GLANCE_AFTER_DECISION_S = 15.0
 """No glance this soon after deciding: the check has just watched them."""
+HEMMED_S = 30.0
+"""A drive or move that failed because a person stood in the way ("blocked by Person near ...")
+this recently hems the pet in: someone right beside it then is in its way, not staying there for
+it, so no "stayed right beside me" look (a busy person at a table the pet could not get past was
+greeted twice in the social dog's first live run)."""
+
+
+NEAR_PLACE_M = 1.5
+"""A sighting is "near" the closest other destination in the same view within this distance."""
 
 
 @dataclass
@@ -95,6 +105,7 @@ class Sighting:
     """One person in one view."""
 
     id: str
+    """Who it is: the person's first id (with `[people] same_person_s`, later ids map to it)."""
     label: str
     distance_m: float | None
     bearing_deg: float | None
@@ -102,11 +113,47 @@ class Sighting:
     seen_at: float
     source: str
     """"executor" (the brain's own look) or "watch"."""
+    current_id: str = ""
+    """The id the robot's server gave them in this view, when it is not `id`."""
+    near: str = ""
+    """The closest other destination in the same view (within NEAR_PLACE_M): where they were."""
+
+    @property
+    def server_id(self) -> str:
+        """The id to call the robot's tools with (set_attention): the latest one it used."""
+        return self.current_id or self.id
 
     def words(self) -> str:
-        """"Person (obj:person_0), 1.8 m ahead-left, walking" (the view's own description)."""
+        """"Person (obj:person_0): Person, 1.8 m ahead-left, near the Sofa" (the view's own
+        description and where they were)."""
         text = self.description or (f"{self.label}, {self.distance_m} m" if self.distance_m is not None else self.label)
-        return f"{self.label} ({self.id}): {text}"
+        return f"{self.label} ({self.id}): {text}" + (f", near the {self.near}" if self.near else "")
+
+
+def near_place(person: Mapping[str, Any], destinations: Iterable[Mapping[str, Any]], is_person: Callable[[Mapping[str, Any]], bool]) -> str:
+    """Pure: the label of the destination closest to `person` in the same view (from distances and
+    the boxes' bearings), if one is within NEAR_PLACE_M; "" otherwise."""
+
+    def where(d: Mapping[str, Any]) -> tuple[float, float] | None:
+        distance, bearing = d.get("distance_m"), bearing_from_box(d.get("bbox"))
+        if not isinstance(distance, (int, float)) or bearing is None:
+            return None
+        return distance * math.sin(math.radians(bearing)), distance * math.cos(math.radians(bearing))
+
+    at = where(person)
+    if at is None:
+        return ""
+    best: tuple[float, str] | None = None
+    for d in destinations:
+        if d is person or not isinstance(d, Mapping) or is_person(d) or not d.get("label"):
+            continue
+        spot = where(d)
+        if spot is None:
+            continue
+        gap = math.hypot(spot[0] - at[0], spot[1] - at[1])
+        if gap <= NEAR_PLACE_M and (best is None or gap < best[0]):
+            best = (gap, str(d["label"]))
+    return best[1] if best else ""
 
 
 def goal_key(goal: Mapping[str, Any] | None) -> Any:
@@ -123,10 +170,20 @@ class People:
         react_every_s: float = 60.0,
         clock: Callable[[], float] = time.monotonic,
         social: SocialMemory | None = None,
+        same_person_s: float = 0.0,
+        social_by_words: bool = True,
     ) -> None:
         self.labels = {label.strip().lower() for label in labels if label.strip()}
         self.react_every_s = react_every_s
         self.clock = clock
+        self.same_person_s = same_person_s
+        """`[people] same_person_s`: a new id this soon after someone else's sighting is them."""
+        self.social_by_words = social_by_words
+        """Whether a goal without a kind is about people when its words name them. Off for the
+        social dog: nearly all its goals name people ("look for people in the next room"), and
+        its goal setter marks the ones about someone it has met with kind "social"."""
+        self.aliases: dict[str, str] = {}
+        """Later ids of a person -> the id the pet knows them by (see `key`)."""
         self.last: dict[str, Sighting] = {}
         self.reacted: dict[tuple[str, str], float] = {}
         self.attention: dict[str, Any] | None = None
@@ -141,6 +198,8 @@ class People:
         self.reader: Any = None
         """The cue reader (engage on): also glances at people left be (see `glance`)."""
         self.glanced: dict[str, float] = {}
+        self.blocked_at: float | None = None
+        """When a drive or move last failed because a person stood in the way (see HEMMED_S)."""
         if social is not None:
             self.counts.update(
                 {"engagements": 0, "interested": 0, "not_interested": 0, "cue_reads": 0, "reopened": 0, "left_be": 0, "glances": 0}
@@ -160,15 +219,38 @@ class People:
             return None
         return {**view, "destinations": [d for d in view.get("destinations") or [] if not (isinstance(d, Mapping) and self.is_person(d))]}
 
+    def key(self, person_id: str) -> str:
+        """The id the pet knows this person by: `person_id` itself, or with `[people]
+        same_person_s` the first id of the person a later id was taken for."""
+        return self.aliases.get(person_id, person_id)
+
+    def server_id(self, person_id: str) -> str:
+        """The id the robot's server uses for this person now (their latest sighting's)."""
+        sighting = self.last.get(self.key(person_id))
+        return sighting.server_id if sighting is not None else person_id
+
+    def _alias(self, person_id: str, taken: set[str], now: float) -> str:
+        """Who a person id in a view is (see `key`): a new id seen within `same_person_s` of
+        someone's last sighting, when that someone is not in the same view (`taken`), is them."""
+        if person_id in self.aliases or person_id in self.last or self.same_person_s <= 0:
+            return self.key(person_id)
+        candidates = [s for s in self.last.values() if s.id not in taken and now - s.seen_at <= self.same_person_s]
+        if not candidates:
+            return person_id
+        them = max(candidates, key=lambda s: s.seen_at)
+        self.aliases[person_id] = them.id
+        log.info("%s is taken for %s, seen %.0f s ago (the detector gave them a new id)", person_id, them.id, now - them.seen_at)
+        return them.id
+
     def is_social(self, goal: Mapping[str, Any] | None) -> bool:
         """The goal is about a person: kind "social" or a person as its target; a goal without a
         kind (the owner's, the default) by person words in the goal itself. Not by its success
         criteria: an exploration "identifies an interesting person, animal, room, or object"."""
         if not isinstance(goal, Mapping):
             return False
-        if goal.get("kind") == "social" or str(goal.get("target_id") or "") in self.last:
+        if goal.get("kind") == "social" or self.key(str(goal.get("target_id") or "")) in self.last:
             return True
-        if goal.get("kind"):
+        if goal.get("kind") or not self.social_by_words:
             return False
         return bool(PERSON_WORDS.search(str(goal.get("goal") or "")))
 
@@ -181,16 +263,25 @@ class People:
             self.attention = dict(view["attention"])  # type: ignore[index]
         found = []
         track_now = self.social.clock() if self.social is not None else now
-        for destination in self.in_view(view):
+        in_view = self.in_view(view)
+        everything = [d for d in (view or {}).get("destinations") or [] if isinstance(d, Mapping)]
+        ids = [str(d["id"]) for d in in_view]
+        taken = {self.key(i) for i in ids if i in self.aliases or i in self.last}
+        for destination in in_view:
             distance = destination.get("distance_m")
+            server_id = str(destination["id"])
+            person_id = self._alias(server_id, taken, now)
+            taken.add(person_id)
             sighting = Sighting(
-                id=str(destination["id"]),
+                id=person_id,
                 label=str(destination.get("label") or "Person"),
                 distance_m=float(distance) if isinstance(distance, (int, float)) else None,
                 bearing_deg=bearing_from_box(destination.get("bbox")),
                 description=str(destination.get("description") or ""),
                 seen_at=now,
                 source=source,
+                current_id=server_id if server_id != person_id else "",
+                near=near_place(destination, everything, self.is_person),
             )
             self.last[sighting.id] = sighting
             found.append(sighting)
@@ -206,18 +297,30 @@ class People:
 
     def leaving_be(self, person_id: str) -> bool:
         """The pet decided this person is not interested and leaves them be for now."""
-        return self.social is not None and self.social.ignoring(person_id)
+        return self.social is not None and self.social.ignoring(self.key(person_id))
 
     def wants_to_interact(self, person_id: str) -> bool:
-        return self.social is not None and self.social.interested(person_id)
+        return self.social is not None and self.social.interested(self.key(person_id))
 
     def interest_known(self, person_id: str) -> bool:
         """Engage on and the pet already knows whether they want to interact (no check needed)."""
-        return self.social is not None and self.social.status(person_id) != "unknown"
+        return self.social is not None and self.social.status(self.key(person_id)) != "unknown"
+
+    def note_blocked(self, text: Any) -> None:
+        """A drive's failure reason or a move's result: one blocked by a person ("blocked by
+        Person near ...", "Move blocked by Person") hems the pet in (see `hemmed_in`)."""
+        reason = str(text or "").lower()
+        if any(f"blocked by {label}" in reason for label in self.labels):
+            self.blocked_at = self.social.clock() if self.social is not None else self.clock()
+
+    def hemmed_in(self, now: float) -> bool:
+        """A person stood in the pet's way within the last HEMMED_S (`now` on the track clock)."""
+        return self.blocked_at is not None and 0.0 <= now - self.blocked_at <= HEMMED_S
 
     def _maybe_reopen(self, sighting: Sighting, now: float) -> None:
         """A person the pet leaves be who walks right up to it (closer than when it decided) and
-        stays gets looked at again; so does one who stays right beside it a while (once)."""
+        stays gets looked at again; so does one who stays right beside it a while (once), unless
+        they are only beside it because they stand in its way (`hemmed_in`)."""
         if not self.social.ignoring(sighting.id) or sighting.distance_m is None or sighting.distance_m > REOPEN_M:
             return
         record = self.social.person(sighting.id)
@@ -227,6 +330,7 @@ class People:
             and sighting.distance_m <= LINGER_M
             and now - record.since >= LINGER_AFTER_S
             and track.stayed_within(LINGER_M + 0.2, REOPEN_STAY_S, now)
+            and not self.hemmed_in(now)
         )
         if lingering:
             record.lingered = True
@@ -254,7 +358,7 @@ class People:
         now = self.clock()
         tilt = float(((view or {}).get("camera") or {}).get("tilt_deg") or 0.0)
         for destination in self.in_view(view):
-            person_id = str(destination["id"])
+            person_id = self.key(str(destination["id"]))
             distance = destination.get("distance_m")
             if not self.leaving_be(person_id) or not isinstance(distance, (int, float)) or distance > GLANCE_M:
                 continue
@@ -293,10 +397,15 @@ class People:
             return track is not None and any(t >= since and d <= within_m for t, d, _ in track.points)
 
         def came_up(person_id: str, since: float) -> bool:
+            """Came within REOPEN_M (and, like the reopen, REOPEN_CLOSER_M closer than when the pet
+            decided) and stayed: someone busy right beside the pet, or in its way, has not come
+            back to it."""
             track = self.tracks.get(person_id)
             if track is None:
                 return False
-            close = [t for t, d, _ in track.points if t >= since and d <= REOPEN_M + 0.3]
+            decided = self.social.person(person_id).decided_m
+            near = REOPEN_M + 0.3 if decided is None else min(REOPEN_M + 0.3, decided - REOPEN_CLOSER_M)
+            close = [t for t, d, _ in track.points if t >= since and d <= near]
             return len(close) >= 2 and close[-1] - close[0] >= REOPEN_STAY_S * 0.8
 
         for check, right in self.social.resolve(last_near, came_up):
@@ -337,7 +446,9 @@ class People:
 
     def attending(self, person_id: str | None = None) -> bool:
         attention = self.attention or {}
-        return attention.get("state") in ACTIVE_ATTENTION and (person_id is None or attention.get("target") == person_id)
+        return attention.get("state") in ACTIVE_ATTENTION and (
+            person_id is None or self.key(str(attention.get("target") or "")) == self.key(person_id)
+        )
 
     # --- reacting -----------------------------------------------------------------------------
 
@@ -345,6 +456,7 @@ class People:
         """Never reacted to this person this way, or long enough ago. With engage on, someone whose
         interest is still unknown (the last turn to them found nothing: they were lost from view)
         is turned to again after UNKNOWN_RETRY_S."""
+        person_id = self.key(person_id)
         last = self.reacted.get((kind, person_id))
         if last is None:
             return True
@@ -354,7 +466,7 @@ class People:
         return self.clock() - last >= wait
 
     def react(self, kind: str, person_id: str) -> None:
-        self.reacted[(kind, person_id)] = self.clock()
+        self.reacted[(kind, self.key(person_id))] = self.clock()
 
     def to_react(self, kind: str, goal: Mapping[str, Any] | None, sightings: Iterable[Sighting]) -> Sighting | None:
         """The nearest person in `sightings` worth a reaction of this kind: never on a social goal
@@ -410,7 +522,7 @@ class People:
         if attention.get("state") in ACTIVE_ATTENTION:
             tilt = attention.get("tilt_deg")
             lines.append(
-                f"- The robot is keeping {attention.get('target')} in view by itself (attention {attention.get('state')}, "
+                f"- The robot is keeping {self.key(str(attention.get('target') or ''))} in view by itself (attention {attention.get('state')}, "
                 f"{attention.get('distance_m')} m{', camera tilted up' if tilt else ''})."
             )
         return lines
@@ -535,7 +647,7 @@ def make_attention_wait(
         people.attention = status
         people.counts["attended"] += 1
         waited = round(time.monotonic() - started, 1)
-        person_id = str((args or {}).get("destination_id") or "")
+        person_id = people.key(str((args or {}).get("destination_id") or ""))
         log.info("attention on %s: %s after %.1f s", person_id, status.get("state"), waited)
         out = {**response, "result": status, "waited_s": waited}
         if reader is None or people.social is None or not person_id or status.get("state") not in ACTIVE_ATTENTION:
@@ -543,7 +655,10 @@ def make_attention_wait(
         from gpt_pet.goals import STATE_CURRENT_GOAL, STATE_TICK
 
         state = getattr(tool_context, "state", None) or {}
-        if people.is_social(state.get(STATE_CURRENT_GOAL)) or people.interest_known(person_id):
+        # on a goal about people the pet is already engaging them, except the social dog, which
+        # greets first and then reads whether they want to play (`[people] social_dog`)
+        about_people = people.is_social(state.get(STATE_CURRENT_GOAL)) and not settings.social_dog
+        if about_people or people.interest_known(person_id):
             return out
         engagement = await check_interest(toolset, settings, people, reader, watch, person_id, tool_context, int(state.get(STATE_TICK) or 0), interrupt)
         out["engagement"] = {k: v for k, v in engagement.to_dict().items() if k != "details"}
@@ -603,6 +718,7 @@ async def check_interest(
         window_s=settings.engage_window_s,
         look_every_s=settings.engage_look_every_s,
         clock=people.social.clock,
+        same=lambda seen_id: people.key(seen_id) == person_id,
     )
     log.info(
         "interest check on %s: %s after %.1f s (%s; score %.1f, %d looks, %d readings)",

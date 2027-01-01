@@ -462,41 +462,64 @@ def rule_turn(
     return Turn("escalate", reason=f"after {last.name}")
 
 
-def person_report(steps: list[Step], people: People, person_id: str, *, marks: bool = False) -> str:
+def person_report(
+    steps: list[Step], people: People, person_id: str, *, marks: bool = False, unjudged: str = "a person came into view"
+) -> str:
     """The stretch ends because a person came into view: what was seen and done, and who it is,
     so the goal setter can decide whether to engage them."""
+    person_id = people.key(person_id)
     sighting = people.last.get(person_id)
     attention = people.attention or {}
-    report = executor_report(steps, met=None, unjudged="a person came into view", marks=marks)
+    report = executor_report(steps, met=None, unjudged=unjudged, marks=marks)
     who = sighting.words() if sighting is not None else person_id
-    state = attention.get("state") if attention.get("target") == person_id else None
+    state = attention.get("state") if people.key(str(attention.get("target") or "")) == person_id else None
     return report + f"\nPerson: {who}" + (f"; the robot turned to them (attention {state})." if state else ".")
 
 
-def people_turn(goal: Mapping[str, Any], steps: list[Step], people: People, limits: Mapping[str, int], *, marks: bool = False) -> Turn | None:
+def people_turn(
+    goal: Mapping[str, Any],
+    steps: list[Step],
+    people: People,
+    limits: Mapping[str, int],
+    *,
+    marks: bool = False,
+    attention_args: Mapping[str, Any] | None = None,
+) -> Turn | None:
     """`[people]` rules, before every other rule. On a goal about people: attend to the person in
     view, look, and let the model say what they are doing. Otherwise a person coming into view
     (not reacted to lately) ends the stretch: turn to them, then report, so the goal setter can
-    decide. None: nothing about people this turn."""
+    decide. An interest check's outcome comes first: someone who wants to interact ends the
+    stretch; someone who does not is left be, and the goal goes on (a goal about them ends:
+    `[people] social_dog` checks on those too). `attention_args`: what the rules' own
+    set_attention calls add (the social dog's greeting, `[people] standoff_m`). None: nothing
+    about people this turn."""
     if not steps:
         return None
     last = steps[-1]
     social = people.is_social(goal)
+    extra = dict(attention_args or {})
+
+    def attend(server_id: str) -> Turn:
+        return Turn("call", ATTENTION_TOOL, {"destination_id": server_id, **extra})
+
     if last.name == ATTENTION_TOOL:
         if last.response is None or last.failed:
             return None  # refused or failed: the generic rules handle it
-        person_id = str(last.args.get("destination_id") or "")
-        if social:
-            return Turn("call", LOOK) if not at_limit(steps, LOOK, limits) else Turn("escalate", reason="a person to describe")
+        person_id = people.key(str(last.args.get("destination_id") or ""))
         engagement = last.response.get("engagement") if isinstance(last.response, dict) else None
         if isinstance(engagement, dict):
             words = ", ".join(engagement.get("evidence") or []) or "showed no sign of wanting to interact"
             if engagement.get("decision") == "interested":
                 return Turn("report", text=person_report(steps, people, person_id, marks=marks) + f"\nThey want to interact: {words}.")
+            if social:  # greeted and read (the social dog): they do not want to play; the goal is over
+                text = person_report(steps, people, person_id, marks=marks, unjudged="the person does not want to interact")
+                return Turn("report", text=text + f"\nThey do not want to interact ({words}); the pet leaves them be for now.")
             # not interested: they are left be (attention has ended); the goal goes on
             return Turn("call", LOOK) if not at_limit(steps, LOOK, limits) else Turn(
                 "report", text=executor_report(steps, met=None, unjudged="a person who is not interested held the stretch up", marks=marks)
             )
+        if social:
+            return Turn("call", LOOK) if not at_limit(steps, LOOK, limits) else Turn("escalate", reason="a person to describe")
         if people.interest_known(person_id) and people.leaving_be(person_id):
             return Turn("call", LOOK) if not at_limit(steps, LOOK, limits) else None
         return Turn("report", text=person_report(steps, people, person_id, marks=marks))
@@ -507,23 +530,29 @@ def people_turn(goal: Mapping[str, Any], steps: list[Step], people: People, limi
     if not in_view:
         if social and not used(steps, ATTENTION_TOOL) and not at_limit(steps, ATTENTION_TOOL, limits):
             # the person is out of view: attention turns toward where they were last seen
-            target = str(goal.get("target_id") or "")
+            target = people.key(str(goal.get("target_id") or ""))
             known = target if target in people.last else next((s.id for s in people.recent(within_s=people.react_every_s * 5)), None)
             if known:
-                return Turn("call", ATTENTION_TOOL, {"destination_id": known})
+                return attend(people.server_id(known))
         return None
     if social:
-        target = str(goal.get("target_id") or "")
-        person = next((d for d in in_view if d["id"] == target), None) or min(in_view, key=lambda d: float(d.get("distance_m") or 99.0))
-        if not people.attending(person["id"]) and not at_limit(steps, ATTENTION_TOOL, limits):
-            return Turn("call", ATTENTION_TOOL, {"destination_id": person["id"]})
+        target = people.key(str(goal.get("target_id") or ""))
+        candidates = [d for d in in_view if people.key(str(d["id"])) == target or not people.leaving_be(str(d["id"]))]
+        if not candidates:
+            return None  # only people the pet leaves be are in view
+        person = next((d for d in candidates if people.key(str(d["id"])) == target), None) or min(
+            candidates, key=lambda d: float(d.get("distance_m") or 99.0)
+        )
+        if not people.attending(str(person["id"])) and not at_limit(steps, ATTENTION_TOOL, limits):
+            return attend(str(person["id"]))
         return Turn("escalate", reason="a person to describe")
-    sighting = people.to_react(EXECUTOR, goal, [people.last[d["id"]] for d in in_view if d["id"] in people.last])
+    seen = [people.last[people.key(str(d["id"]))] for d in in_view if people.key(str(d["id"])) in people.last]
+    sighting = people.to_react(EXECUTOR, goal, seen)
     if sighting is None:
         return None  # reacted to them lately: carry on with the goal
     people.react(EXECUTOR, sighting.id)
     if not people.attending(sighting.id) and not at_limit(steps, ATTENTION_TOOL, limits):
-        return Turn("call", ATTENTION_TOOL, {"destination_id": sighting.id})
+        return attend(sighting.server_id)
     return Turn("report", text=person_report(steps, people, sighting.id, marks=marks))
 
 
@@ -662,6 +691,13 @@ class SystemOne:
         self.people = people
         """`[people]`: the people rules (`people_turn`) and a goal decision whenever someone new is near."""
         self.limits = {**ATTENTION_LIMITS, **settings.tool_limits} if people is not None else dict(settings.tool_limits)
+        self.attention_args: dict[str, Any] = {}
+        """What the people rules' set_attention calls add: the social dog greets (a wiggle), and
+        `[people] standoff_m` sets how close to stand."""
+        if settings.people.social_dog:
+            self.attention_args["greet"] = True
+        if settings.people.standoff_m is not None:
+            self.attention_args["standoff_m"] = settings.people.standoff_m
         self.max_goal_attempts = settings.brain.max_goal_attempts
         self.marks = settings.brain.places_memory
         """Views carry the places memory's marks: skip and rank destinations by them."""
@@ -742,7 +778,11 @@ class SystemOne:
             return None
         goal = callback_context.state.get(STATE_CURRENT_GOAL) or {}
         steps = tool_steps(llm_request.contents)
-        turn = people_turn(goal, steps, self.people, self.limits, marks=self.marks) if self.people is not None else None
+        turn = (
+            people_turn(goal, steps, self.people, self.limits, marks=self.marks, attention_args=self.attention_args)
+            if self.people is not None
+            else None
+        )
         if turn is None:
             turn = rule_turn(goal, steps, self.limits, scan=self.scan, marks=self.marks)
         if turn is None and self.unstuck and self.places.stuck_drives >= STUCK_DRIVES:

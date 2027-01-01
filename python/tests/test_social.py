@@ -540,3 +540,62 @@ def test_someone_left_be_who_stays_right_beside_the_pet_gets_one_more_look():
     again.details = [{"distance_m": 0.6}]
     memory.record_engagement(again)  # not interested again: a new decision, a new one-time look
     assert not memory.social.persons["obj:person_0"].lingered
+
+
+IN_THE_WAY = "blocked by Person near (2.51, -1.25): they stayed in the way for 10 s and there was no way around them"
+
+
+def test_someone_beside_the_pet_only_because_they_stand_in_its_way_gets_no_second_look():
+    """Social dog live run 1 (2026-12-31): someone busy at the dining table stood 0.66 m from the
+    pet, between it and the rest of the room, for a minute and a half. Three drives away failed
+    ("blocked by Person ... no way around them"), and the one-time look at someone staying right
+    beside it greeted them again. A person in its way is not staying there for it."""
+    clock = Clock()
+    memory = social_people(clock)
+    memory.saw(view(0.7), EXECUTOR)
+    decided = engagement(NOT_INTERESTED, ("facing_away",))
+    decided.details = [{"distance_m": 0.7}]
+    memory.record_engagement(decided)
+    for second in range(70):  # a drive away fails every 20 s; they stay right there
+        clock.t += 1.0
+        if second % 20 == 15:
+            memory.note_blocked(IN_THE_WAY)
+        memory.saw(view(0.66), WATCH)
+    assert memory.leaving_be("obj:person_0") and not memory.social.persons["obj:person_0"].lingered
+    for _ in range(31):  # the pet stopped trying to leave; they are still right beside it
+        clock.t += 1.0
+        memory.saw(view(0.66), WATCH)
+    assert not memory.leaving_be("obj:person_0") and memory.social.persons["obj:person_0"].lingered
+
+
+def test_only_a_person_in_the_way_hems_the_pet_in():
+    memory = social_people(Clock())
+    for text in ("blocked by Chair near (1.0, 2.0) after 2 recoveries", "Move blocked by an obstacle: did not move", None, ""):
+        memory.note_blocked(text)
+    assert memory.blocked_at is None
+    memory.note_blocked("Moved 0.10 of 0.50 m ahead, then blocked by Person")
+    assert memory.hemmed_in(memory.social.clock())
+
+
+def test_someone_who_stays_where_they_were_left_be_has_not_come_back():
+    """The same run: the check graded its own "not interested" wrong seconds after deciding, because
+    the person it had just left be was still 0.7 m away. Like the reopen, coming back means coming
+    REOPEN_CLOSER_M closer than when the pet decided."""
+    clock = Clock()
+    memory = social_people(clock)
+    memory.saw(view(0.7), EXECUTOR)
+    decided = engagement(NOT_INTERESTED, ("facing_away",))
+    decided.details = [{"distance_m": 0.7}]
+    memory.record_engagement(decided)
+    for _ in range(70):
+        clock.t += 1.0
+        memory.saw(view(0.7), WATCH)
+    assert memory.social.persons["obj:person_0"].came_back == 0 and not memory.social.checks
+    left = social_people(clock)
+    left.saw(view(1.3), EXECUTOR)
+    decided.details = [{"distance_m": 1.3}]
+    left.record_engagement(decided)
+    for distance in (1.3, 1.0, 0.7, 0.7, 0.7):
+        clock.t += 1.0
+        left.saw(view(distance), WATCH)
+    assert left.social.persons["obj:person_0"].came_back == 1  # walked up from 1.3 m to 0.7 m

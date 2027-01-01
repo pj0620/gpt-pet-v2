@@ -101,7 +101,17 @@ def build_brain(settings: Settings, frames: FrameStore | None = None, stats: Run
                 memory_path = resolve_config_path(settings.profile.name).parent / memory_path
         social = SocialMemory(settings.people, path=memory_path)
         reader = CueReader(*cue_reader_model(settings), stats)
-    people = People(settings.people.labels, react_every_s=settings.people.react_every_s, social=social) if people_on else None
+    people = (
+        People(
+            settings.people.labels,
+            react_every_s=settings.people.react_every_s,
+            social=social,
+            same_person_s=settings.people.same_person_s,
+            social_by_words=not settings.people.social_dog,
+        )
+        if people_on
+        else None
+    )
     if people is not None:
         people.reader = reader
     people_labels = frozenset(label.lower() for label in settings.people.labels) if people_on else frozenset()
@@ -138,7 +148,13 @@ def build_brain(settings: Settings, frames: FrameStore | None = None, stats: Run
     known_target = None
     if goal_places is not None:
         # a goal may target a remembered place, or (`[people]`) a person the pet has seen
-        known_target = (lambda id_: id_ in goal_places.destinations or id_ in people.last) if people is not None else goal_places.destinations.__contains__
+        known_target = (
+            (lambda id_: id_ in goal_places.destinations or people.key(id_) in people.last)
+            if people is not None
+            else goal_places.destinations.__contains__
+        )
+    elif people is not None and settings.people.social_dog:
+        known_target = lambda id_: people.key(id_) in people.last  # noqa: E731 - the social dog names people it met
     explore_done = settings.s1.enabled and settings.s1.explore_ticks > 0
     drives_failed = places.stretch_failed if places is not None and settings.brain.drive_check else None
     memory = FunctionNode(

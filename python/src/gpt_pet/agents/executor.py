@@ -48,6 +48,7 @@ CANCEL_MARKER = "goal canceled"
 HERE_MARKER = "already here"
 FAILED_MARKER = "failed from here"
 DRIVE_TOOL = "set_nav_goal"
+MOVE_TOOL = "do_move"
 VIEW_TOOL = "get_current_view"
 MOTION_TOOLS = ("do_rotate", "do_move", "do_look", DRIVE_TOOL)
 """`[brain] view_after_moves`: these return the view from where the robot then stands."""
@@ -113,6 +114,14 @@ and walk away, follow them). One set_attention call is enough: the robot keeps a
 calling again only changes the options. Then get_current_view (more than once if they move) and
 report how they respond: what they do, whether they keep looking at you, crouch, gesture or leave.
 If they point at something, you may drive to it with set_nav_goal."""
+
+SOCIAL_GUIDANCE = """
+
+You are a social dog: people are what the pet looks for. When the goal is to look for people,
+drive to doorways, openings and open floor that lead where the pet has not looked lately, not to
+objects, and turn to look around once there (do_rotate). Never drive to an object just to look at
+it. The brain greets people by itself when it turns to them."""
+"""`[people] social_dog`."""
 
 log = logging.getLogger("gpt_pet.executor")
 
@@ -347,6 +356,18 @@ def arrived(tool_name: str, response: Mapping[str, Any]) -> bool:
     return not (isinstance(planned, (int, float)) and planned < NULL_DRIVE_M)
 
 
+def meets_people(people: People | None, goal: Any, response: Mapping[str, Any]) -> bool:
+    """Whether a drive's arrival starts time with people instead of ending the stretch (`[people]`):
+    the goal is about people, or the drive went to a person. The people rules take it from there
+    (turn to them, greet, read whether they want to interact)."""
+    if people is None:
+        return False
+    if people.is_social(goal if isinstance(goal, Mapping) else None):
+        return True
+    result = response.get("result") if isinstance(response.get("result"), Mapping) else {}
+    return people.is_person({"label": str(result.get("label") or "")}) or people.key(str(result.get("destination_id") or "")) in people.last
+
+
 def stretch_steps(tool_context: Any, args: Any, response: dict[str, Any]) -> list[Any]:
     """This stretch's tool calls and their responses (System 1's `Step`s), from the session's
     events of this invocation, with `response` as the answer to the drive still being answered."""
@@ -473,9 +494,16 @@ def make_after_tool_callback(
         if not isinstance(response, dict):
             return response
         tick = int(tool_context.state.get(STATE_TICK) or 0)
+        if people is not None and not response.get("isError"):
+            drive = response.get("drive")
+            if name == DRIVE_TOOL and isinstance(drive, Mapping) and drive.get("outcome") in ("failed", "error"):
+                final = drive.get("final_status")
+                people.note_blocked(final.get("reason") if isinstance(final, Mapping) else None)
+            elif name == MOVE_TOOL:
+                people.note_blocked(response.get("result"))
         if places is not None:
             response = places.remember(name, args, response, tick)
-        ends = end_on_arrival and arrived(name, response)
+        ends = end_on_arrival and arrived(name, response) and not meets_people(people, tool_context.state.get(STATE_CURRENT_GOAL), response)
         if (view_after or ends) and wants_view(name, response, interrupt):
             view = await take_view(tool_context, tick)
             if view is not None:
@@ -521,6 +549,8 @@ def build_executor(
         prompt += PEOPLE_GUIDANCE
         if people.social is not None:
             prompt += ENGAGE_GUIDANCE
+        if settings.people.social_dog:
+            prompt += SOCIAL_GUIDANCE
     if settings.brain.view_after_moves:
         prompt += VIEW_GUIDANCE + (ARRIVAL_GUIDANCE if settings.brain.end_on_arrival else "")
     elif settings.brain.end_on_arrival:

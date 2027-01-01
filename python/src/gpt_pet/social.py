@@ -423,8 +423,11 @@ async def engage(
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     on_look: Callable[[dict[str, Any] | None, bytes | None, str | None], None] | None = None,
+    same: Callable[[str], bool] | None = None,
 ) -> Engagement:
-    """Watch `person_id` for up to `window_s` (see the module docstring)."""
+    """Watch `person_id` for up to `window_s` (see the module docstring). `same(id)`: whether a
+    person in a look is them (by default: the same id; the robot gives someone who moved a new one)."""
+    same = same or (lambda seen_id: seen_id == person_id)
     started = clock()
     looks: list[Look] = []
     pending: list[tuple[Look, asyncio.Task]] = []
@@ -508,7 +511,7 @@ async def engage(
                 on_look(payload, image, mime)
             except Exception:  # noqa: BLE001
                 log.exception("engagement look listener failed")
-        person = next((d for d in (payload or {}).get("destinations") or [] if isinstance(d, dict) and d.get("id") == person_id), None)
+        person = next((d for d in (payload or {}).get("destinations") or [] if isinstance(d, dict) and same(str(d.get("id") or ""))), None)
         distance = float(person["distance_m"]) if person and isinstance(person.get("distance_m"), (int, float)) else None
         from gpt_pet.trace import bearing_from_box
 

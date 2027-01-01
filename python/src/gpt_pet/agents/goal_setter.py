@@ -87,7 +87,7 @@ to them now: end the current goal ("done" if its criteria are met, otherwise "ab
 the new goal social. For example:
 {"previous_goal_status": "abandoned", "goal": "go to the person and see what they are doing", "success_criteria": "The report says what the person is doing", "kind": "social", "target_id": "$person_id", "reasoning": "A person is near; people come first."}
 The robot keeps them in view and walks up to them by itself. Only when the pet engaged this person
-in one of its last two goals and nothing about them changed is going back to exploring fine."""
+in one of its last two goals and nothing about them changed is $after fine."""
 PEOPLE_SWITCH = ', or a person is near and the pet switches to them (see "People" above)'
 PEOPLE_SECTION_ENGAGE = """
 
@@ -104,8 +104,15 @@ a social goal to interact with them (kind social, the person as target_id), guid
 - they beckoned and walk off: follow them ("follow the person who beckoned me");
 - they point at something: go and look at it.
 Keep interacting while they keep showing interest (they stay near, face the pet, gesture, crouch);
-when they stop or leave, close the goal ("done") and go back to exploring.$lessons"""
+when they stop or leave, close the goal ("done") and $then.$lessons"""
 PEOPLE_SWITCH_ENGAGE = ', or a person wants to interact with the pet (see "People" above)'
+AFTER_PEOPLE = {False: ("going back to exploring", "go back to exploring"), True: ("looking for someone else", "look for someone else")}
+"""How the People sections end: the curious pet goes back to exploring; the social dog looks for
+someone else (`[people] social_dog`)."""
+SOCIAL_PROMPT = "goal_setter_social"
+NOBODY_YET_SECTION = """
+
+People the pet has met: nobody yet. Finding someone is what the next goals are for."""
 
 log = logging.getLogger("gpt_pet.goal_setter")
 
@@ -132,11 +139,14 @@ def render_goal_setter_prompt(
 ) -> str:
     """`drives`: the places memory whose drive log the prompt shows (`[brain] drive_check`);
     `here`: the one whose places within reach it lists (`[brain] here_check`)."""
-    template = Template(load_prompt("goal_setter"))
+    social_dog = people is not None and settings.people.social_dog
+    template = Template(load_prompt(SOCIAL_PROMPT if social_dog else "goal_setter"))
+    after, then = AFTER_PEOPLE[social_dog]
     section = Template(PLACES_SECTION).substitute(summary="\n".join(places.summary())) if places is not None else ""
     if drives is not None and drives.last_stretch() is not None:
         section += Template(DRIVES_SECTION).substitute(drives="\n".join(drives.drive_lines()) or NO_DRIVES)
-    within = [p for p in here.here_now() if p.kind != "passage"] if here is not None else []  # going through is not being near
+    # going through is not being near; the social dog sets no goals about objects
+    within = [p for p in here.here_now() if p.kind != "passage"] if here is not None and not social_dog else []
     if within:
         section += Template(HERE_SECTION).substitute(here="\n".join(f"- {p.label} ({p.id})" + _here_distance(p) for p in within))
     seen_people = people.summary() if people is not None else []
@@ -146,11 +156,13 @@ def render_goal_setter_prompt(
         nearest = keen or [s.id for s in people.recent(within_s=people.react_every_s * 5)] or list(people.last)
         lessons = people.social.lessons()
         lesson_text = ("\nWhat the pet has learned about people's signals: " + "; ".join(lessons) + ".") if lessons else ""
-        section += Template(PEOPLE_SECTION_ENGAGE).substitute(people="\n".join(seen_people), person_id=nearest[0], lessons=lesson_text)
+        section += Template(PEOPLE_SECTION_ENGAGE).substitute(people="\n".join(seen_people), person_id=nearest[0], lessons=lesson_text, then=then)
         switch = PEOPLE_SWITCH_ENGAGE if keen else ""
     elif seen_people:
         nearest = people.recent(within_s=people.react_every_s * 5) or list(people.last.values())
-        section += Template(PEOPLE_SECTION).substitute(people="\n".join(seen_people), person_id=nearest[0].id)
+        section += Template(PEOPLE_SECTION).substitute(people="\n".join(seen_people), person_id=nearest[0].id, after=after)
+    elif social_dog:
+        section += NOBODY_YET_SECTION
     return template.safe_substitute(
         current_goal=_dump(state.get(STATE_CURRENT_GOAL)),
         last_report=_dump(state.get(STATE_LAST_REPORT)),
@@ -224,7 +236,8 @@ def build_goal_setter(
         model=agent_model(settings.model.goal_setter, settings.model),
         description="Decides what the pet wants to do next and closes finished goals.",
         instruction=instruction,
-        output_schema=TargetedGoalDecision if places is not None else GoalDecision,
+        # the social dog marks its goals' kind: "find" while looking for people, "social" about someone
+        output_schema=TargetedGoalDecision if places is not None or (people is not None and settings.people.social_dog) else GoalDecision,
         output_key=STATE_GOAL_DECISION,
         include_contents="none",
         generate_content_config=content_config(settings.model, settings.model.goal_setter),
