@@ -33,7 +33,7 @@ from gpt_pet.goals import REST_STATUS, STATE_CURRENT_GOAL, STATE_LAST_REPORT, ST
 from gpt_pet.frames import FrameStore
 from gpt_pet.mcp import make_media_callback
 from gpt_pet.navwait import NULL_DRIVE_M, DriveWait, make_nav_wait_callback
-from gpt_pet.people import ATTENTION_LIMITS, People, PersonWatch, make_attention_wait
+from gpt_pet.people import ATTENTION_LIMITS, ATTENTION_TOOL, People, PersonWatch, make_attention_wait
 from gpt_pet.places import FAILED_HERE_M
 from gpt_pet.prompts import load_prompt
 from gpt_pet.settings import BrainSettings, NavSettings, Settings
@@ -47,6 +47,7 @@ BUDGET_MARKER = "budget exhausted"
 CANCEL_MARKER = "goal canceled"
 HERE_MARKER = "already here"
 FAILED_MARKER = "failed from here"
+LEFT_BE_MARKER = "leaving them be"
 DRIVE_TOOL = "set_nav_goal"
 MOVE_TOOL = "do_move"
 VIEW_TOOL = "get_current_view"
@@ -160,7 +161,7 @@ def is_budget_refusal(response: Any) -> bool:
     if not isinstance(response, dict):
         return False
     error = str(response.get("error", ""))
-    return BUDGET_MARKER in error or HERE_MARKER in error or FAILED_MARKER in error or CANCEL_MARKER in error
+    return any(marker in error for marker in (BUDGET_MARKER, HERE_MARKER, FAILED_MARKER, CANCEL_MARKER, LEFT_BE_MARKER))
 
 
 def is_cancel_refusal(response: Any) -> bool:
@@ -204,12 +205,36 @@ def move_away_m(spot_m: float) -> float:
     return max(0.1, math.ceil((FAILED_HERE_M - spot_m + 0.05) * 10 - 1e-9) / 10)
 
 
+def left_be_refusal(people: People, person_id: str) -> str | None:
+    """Why the brain refuses a set_attention on `person_id` (`[people] social_dog`): the pet leaves
+    them be (the interest check found they do not want to interact, or they just did). None when
+    it does not (that ends once they come up to the pet or wave, `People`). The rules never turn
+    to them; a model did, in the social dog's live run through OpenRouter (2027-01-01): hemmed in
+    at the table where they worked, it turned to them again instead of going around."""
+    if not person_id or not people.leaving_be(person_id):
+        return None
+    why = people.social.person_line(people.key(person_id)) if people.social is not None else ""
+    return (
+        f"{LEFT_BE_MARKER}: the pet leaves {person_id} be for now{f' ({why})' if why else ''}. Do not turn to them "
+        "again; carry on with the goal without them (if they are in the way, go around them or choose another destination)."
+    )
+
+
 def make_tool_budget_callback(
-    limits: Mapping[str, int], places: "Places | None" = None, interrupt: GoalInterrupt | None = None
+    limits: Mapping[str, int],
+    places: "Places | None" = None,
+    interrupt: GoalInterrupt | None = None,
+    people: People | None = None,
+    leave_be: bool = False,
 ):
     """`before_tool_callback` that enforces the caps and, with the places memory, refuses drives
     to where the robot already is (without spending a drive); a returned dict replaces the call.
-    While `interrupt` is requested (the owner replaced the goal), every call is refused."""
+    While `interrupt` is requested (the owner replaced the goal), every call is refused. With the
+    people memory, a set_attention goes to the robot with the id it gave the person last
+    (`People.server_id`): the models name people by the id they know them by, and the detector gives
+    someone who moved a new one (robot run 7 turned to person#3 while they stood there as person#5,
+    and searched for 5 s). With `leave_be` (`[people] social_dog`), a set_attention on someone the pet
+    leaves be is refused (`left_be_refusal`)."""
     budget = ToolBudget(limits)
 
     def before_tool(tool, args, tool_context) -> dict[str, Any] | None:
@@ -221,8 +246,16 @@ def make_tool_budget_callback(
         if places is not None and tool.name == DRIVE_TOOL:
             destination_id = str((args or {}).get("destination_id") or "")
             refusal = here_refusal(places, destination_id) or failed_refusal(places, destination_id)
+        if leave_be and people is not None and tool.name == ATTENTION_TOOL:
+            refusal = left_be_refusal(people, str((args or {}).get("destination_id") or ""))
         refusal = refusal or budget.admit(tool_context.invocation_id, tool.name)
         if refusal is None:
+            if people is not None and tool.name == ATTENTION_TOOL and isinstance(args, dict):
+                requested = str(args.get("destination_id") or "")
+                current = people.server_id(requested)
+                if current != requested:  # the tool runs with these args: the model's call stays as it was
+                    args["destination_id"] = current
+                    log.info("set_attention on %s goes to the robot as %s (its latest id for them)", requested, current)
             return None
         log.info("refused %s: %s", tool.name, refusal)
         return {"error": refusal}
@@ -570,7 +603,7 @@ def build_executor(
         description="Executes the current goal with the robot's tools and reports what happened.",
         instruction=instruction,
         tools=[toolset],
-        before_tool_callback=make_tool_budget_callback(limits, places, interrupt),
+        before_tool_callback=make_tool_budget_callback(limits, places, interrupt, people, leave_be=settings.people.social_dog),
         after_tool_callback=make_after_tool_callback(
             toolset, settings.nav, frames, places, on_drive, interrupt, people, watch, settings.people.attention_wait_s,
             settings.people, reader, settings.brain,

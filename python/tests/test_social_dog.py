@@ -10,7 +10,14 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from gpt_pet.agents.executor import SOCIAL_GUIDANCE, build_executor, meets_people
+from gpt_pet.agents.executor import (
+    LEFT_BE_MARKER,
+    SOCIAL_GUIDANCE,
+    build_executor,
+    is_budget_refusal,
+    make_tool_budget_callback,
+    meets_people,
+)
 from gpt_pet.agents.goal_setter import render_goal_setter_prompt
 from gpt_pet.brain import build_brain
 from gpt_pet.people import EXECUTOR, People, make_attention_wait, near_place
@@ -236,6 +243,52 @@ def test_the_rules_call_the_robot_with_the_id_it_uses_now() -> None:
     assert turn.args == {"destination_id": "obj:person#2", "greet": True}
     in_view = people_turn(goal, [look(view(person("obj:person#2", 3.0)))], memory, LIMITS)
     assert in_view.args == {"destination_id": "obj:person#2"}  # the target by who they are
+
+
+def test_the_models_set_attention_goes_to_the_robot_with_the_id_it_uses_now() -> None:
+    """Robot run 7: the goal named person#3, whom the robot had since given person#5; the model's
+    set_attention on person#3 sent the robot searching for a track it no longer updated."""
+    clock = Clock()
+    memory = social_people(clock, same_person_s=600)
+    memory.saw(view(person("obj:person#3", 2.0)), EXECUTOR)
+    clock.t += 2
+    memory.saw(view(person("obj:person#5", 1.0)), EXECUTOR)  # the same person, a new id
+    clock.t += 20
+    memory.saw(view(SOFA), EXECUTOR)  # out of view now
+    before_tool = make_tool_budget_callback({"set_attention": 2}, people=memory)
+    context = SimpleNamespace(invocation_id="tick-2")
+    args = {"destination_id": "obj:person#3", "greet": True, "standoff_m": 0.9}
+    assert before_tool(SimpleNamespace(name="set_attention"), args, context) is None
+    assert args == {"destination_id": "obj:person#5", "greet": True, "standoff_m": 0.9}
+    # an id in view goes as it is; so does one the brain never saw, and other tools' ids
+    clock.t += 5
+    memory.saw(view(person("obj:person#5", 1.2), person("obj:person#1", 2.0, bbox=(0, 20, 100, 374))), EXECUTOR)
+    for asked in ("obj:person#5", "obj:person#1", "obj:person#9"):
+        args = {"destination_id": asked}
+        assert before_tool(SimpleNamespace(name="set_attention"), args, SimpleNamespace(invocation_id=f"tick-{asked}")) is None
+        assert args == {"destination_id": asked}
+    drive = {"destination_id": "obj:person#3"}
+    assert make_tool_budget_callback({}, people=memory)(SimpleNamespace(name="set_nav_goal"), drive, context) is None
+    assert drive == {"destination_id": "obj:person#3"}
+
+
+def test_the_social_dog_does_not_turn_to_someone_it_leaves_be() -> None:
+    """The live busy-person run through OpenRouter (2027-01-01): hemmed in at the table where the
+    person worked, the model turned to them again 40 s after the pet decided to leave them be."""
+    clock = Clock()
+    memory = social_people(clock)
+    memory.saw(view(person("obj:person_0", 0.7)), EXECUTOR)
+    memory.record_engagement(engagement_of("obj:person_0", NOT_INTERESTED))
+    call = SimpleNamespace(name="set_attention")
+    before_tool = make_tool_budget_callback({"set_attention": 2}, people=memory, leave_be=True)
+    refused = before_tool(call, {"destination_id": "obj:person_0"}, SimpleNamespace(invocation_id="tick-3"))
+    assert refused["error"].startswith(f"{LEFT_BE_MARKER}: the pet leaves obj:person_0 be for now (not interested"), refused
+    assert "go around them" in refused["error"] and is_budget_refusal(refused)  # the brain's own refusal
+    # without the social dog (the step-3 experiments' setting) the model still may
+    assert make_tool_budget_callback({"set_attention": 2}, people=memory)(call, {"destination_id": "obj:person_0"}, SimpleNamespace(invocation_id="tick-3")) is None
+    # once the leave-be is over, the social dog may turn to them again
+    clock.t += memory.social.leave_be_s("obj:person_0") + 1
+    assert before_tool(call, {"destination_id": "obj:person_0"}, SimpleNamespace(invocation_id="tick-9")) is None
 
 
 def engagement_of(person_id: str, decision: str):

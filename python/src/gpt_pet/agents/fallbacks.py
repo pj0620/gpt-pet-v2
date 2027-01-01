@@ -11,6 +11,7 @@ timeout) or fail transiently (timeout, dropped connection, rate limit, server er
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Mapping
 from typing import Any
 
@@ -29,6 +30,8 @@ try:
     _CONNECTION_ERRORS: tuple[type[BaseException], ...] = (aiohttp.ClientError, httpx.TransportError)
 except ImportError:  # genai falls back to httpx without aiohttp
     _CONNECTION_ERRORS = (httpx.TransportError,)
+
+log = logging.getLogger("gpt_pet.fallbacks")
 
 RETRYABLE_STATUS = frozenset({408, 429})
 
@@ -65,6 +68,7 @@ def model_name(llm_request: Any) -> str:
 
 
 def _tagged(agent: str, error: BaseException, text: str) -> LlmResponse:
+    log.warning("%s: a stand-in answers for the failed model call: %s", agent, str(error)[:500] or error_name(error))
     return LlmResponse(
         content=types.Content(role="model", parts=[types.Part(text=text)]),
         custom_metadata={"fallback": {"agent": agent, "error": error_name(error)}},
