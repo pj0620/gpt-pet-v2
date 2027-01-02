@@ -19,7 +19,7 @@ from typing import Any, Callable, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from google.adk.events.event import Event
 from pydantic import BaseModel, Field
@@ -203,6 +203,9 @@ class PetService:
         self.trace_dir = trace_dir
         self.trace: TraceRecorder | None = None
         self._trace_task: asyncio.Task[None] | None = None
+        self.memory_worker: Any = None
+        """With `[memory] enabled`: the session's extraction worker (`gpt_pet.memory.extract`)."""
+        self._memory_drains: set[asyncio.Task[None]] = set()
         self._prices = load_prices()
         self._usage_seen: dict[str, dict[str, float]] | None = None
         """The runtime's per-model counts at the last tick, to tell what each tick used."""
@@ -217,6 +220,8 @@ class PetService:
     async def stop(self) -> None:
         async with self._lock:
             await self._stop_runtime()
+        if self._memory_drains:
+            await asyncio.gather(*self._memory_drains, return_exceptions=True)
 
     async def _start_runtime(self) -> None:
         self._loop = asyncio.get_running_loop()
@@ -234,12 +239,12 @@ class PetService:
             on_status=self.publish_status,
             on_notice=self._on_notice,
         )
-        if self.trace_dir is not None:
-            self.trace = TraceRecorder(
-                Path(self.trace_dir) / runtime.session_id,
-                url=str(url) if url is not None else None,
-                meta={"run_id": runtime.session_id, "profile": self.settings.profile.name, "source": "gpt-pet serve"},
-            )
+        meta = {"run_id": runtime.session_id, "profile": self.settings.profile.name, "source": "gpt-pet serve"}
+        if self.settings.memory.enabled:
+            self._start_memory(brain, runtime.session_id, str(url) if url is not None else None, meta)
+        elif self.trace_dir is not None:
+            self.trace = TraceRecorder(Path(self.trace_dir) / runtime.session_id, url=str(url) if url is not None else None, meta=meta)
+        if self.trace is not None:
             brain.listen_to_views(self.trace.view)
             self._trace_task = asyncio.create_task(self.trace.run_sampler(), name="trace-sampler")
             log.info("recording a trace in %s", self.trace.directory)
@@ -274,6 +279,11 @@ class PetService:
         if self.trace is not None:
             self.trace.close()
             self.trace = None
+        worker, self.memory_worker = self.memory_worker, None
+        if worker is not None:
+            drain = asyncio.create_task(self._finish_memory(worker), name="memory-drain")
+            self._memory_drains.add(drain)
+            drain.add_done_callback(self._memory_drains.discard)
         self.attention.last = None
         if runtime is None:
             return
@@ -289,6 +299,72 @@ class PetService:
             await self.proxy.close()
             self.proxy = None
         log.info("pet loop stopped")
+
+    def _start_memory(self, brain: Any, session_id: str, url: str | None, meta: dict[str, Any]) -> None:
+        """`[memory] enabled`: record the run as a memory session (the trace plus `steps.jsonl`,
+        in `--trace DIR` when given, else `[memory] dir`) and extract it in the background."""
+        from gpt_pet.memory.extract import Extractor, MemoryWorker, extraction_model
+        from gpt_pet.memory.graph import GraphClient
+        from gpt_pet.memory.session import (
+            SessionRecorder,
+            discard_stale_empty,
+            memory_root,
+        )
+
+        memory = self.settings.memory
+        root = Path(self.trace_dir) if self.trace_dir is not None else memory_root(memory)
+        removed = discard_stale_empty(root)
+        if removed:
+            log.info("memory: removed %d empty session folder(s) left by a killed pet: %s", len(removed), ", ".join(removed))
+        recorder = SessionRecorder(root / session_id, url=url, meta=meta, people=brain.people)
+        extractor = None
+        if memory.extract_every > 0:
+            name, model_settings = extraction_model(self.settings)
+            extractor = Extractor(name, model_settings, brain.stats, timeout_s=memory.timeout_s)
+        worker = MemoryWorker(
+            memory,
+            recorder.directory,
+            meta,
+            extractor=extractor,
+            graph=GraphClient.from_settings(memory),
+            on_written=self._on_memory,
+            person_labels=self.settings.people.labels,
+        )
+        recorder.on_step = worker.submit
+        self.trace, self.memory_worker = recorder, worker
+        log.info(
+            "memory: recording the session in %s (extraction every %s steps with %s; graph %s)",
+            recorder.directory,
+            memory.extract_every or "no",
+            extractor.model_name if extractor is not None else "no model",
+            memory.graph_url or "off",
+        )
+
+    def _on_memory(self, summary: dict[str, Any]) -> None:
+        self.broadcaster.publish("memory", summary)
+
+    async def _finish_memory(self, worker: Any) -> None:
+        """After the loop stopped: the session's last extractions (up to `[memory] drain_s`)."""
+        from gpt_pet.memory.session import discard_if_empty
+
+        try:
+            await worker.drain()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("memory: the last extractions failed: %s", exc)
+        finally:
+            if worker.graph is not None:
+                await worker.graph.close()
+        if await asyncio.to_thread(discard_if_empty, worker.directory):
+            log.info("memory: session %s recorded no step; its folder is removed", worker.session)
+            return
+        log.info(
+            "memory: session %s done: %d extractions, %d dropped, %d failed, $%.3f",
+            worker.session,
+            worker.number,
+            worker.dropped,
+            worker.failed,
+            worker.cost_usd,
+        )
 
     async def switch_profile(self, name: str) -> None:
         async with self._lock:
@@ -516,6 +592,22 @@ def create_app(
     broadcaster = Broadcaster()
     service = PetService(settings, broadcaster, start_paused=start_paused, refresh_map=refresh_map, trace_dir=trace_dir)
 
+    memory_views: dict[str, Any] = {}
+
+    def memory_view() -> Any:
+        """The Memory view's reader for the current profile's `[memory]` (a profile switch may
+        point it elsewhere)."""
+        from gpt_pet.memory.graph import GraphClient
+        from gpt_pet.memory.session import memory_root
+        from gpt_pet.memory.view import MemoryView
+
+        memory = service.settings.memory
+        key = f"{memory.graph_url}|{memory.dir}"
+        if key not in memory_views:
+            roots = [memory_root(memory)] + ([Path(trace_dir)] if trace_dir is not None else [])
+            memory_views[key] = MemoryView(GraphClient.from_settings(memory), roots)
+        return memory_views[key]
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await service.start()
@@ -523,6 +615,8 @@ def create_app(
             yield
         finally:
             await service.stop()
+            for view in memory_views.values():
+                await view.close()
 
     app = FastAPI(title="GPTPet", lifespan=lifespan)
     app.state.service = service
@@ -638,6 +732,44 @@ def create_app(
     # Explicit paths: a catch-all `/api/{filename}` would swallow `/api/events`.
     for filename, image_name in IMAGE_ROUTES.items():
         app.add_api_route(f"/api/{filename}", image_endpoint(image_name), methods=["GET"], name=f"image_{image_name}")
+
+    @app.get("/api/memory/sessions")
+    async def get_memory_sessions() -> dict[str, Any]:
+        """The memory's session folders, newest first (gpt_pet.memory.view)."""
+        view = memory_view()
+        worker = service.memory_worker
+        current = worker.session if worker is not None else None
+        sessions = await asyncio.to_thread(view.sessions)
+        return {
+            # a run that never ticked has nothing to show (the running one is listed from the start)
+            "sessions": [s for s in sessions if s["steps"] or s["id"] == current],
+            "graph": view.graph is not None,
+            "current": current,
+        }
+
+    @app.get("/api/memory/graph")
+    async def get_memory_graph(session: str | None = None, limit: int = 400) -> dict[str, Any]:
+        """The knowledge graph (one session's part, or all of it): nodes and edges."""
+        return await memory_view().graph_json(session, limit)
+
+    @app.get("/api/memory/node/{key:path}")
+    async def get_memory_node(key: str) -> dict[str, Any]:
+        from gpt_pet.memory.graph import GraphError
+
+        try:
+            detail = await memory_view().node_json(key)
+        except GraphError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        if detail is None:
+            raise HTTPException(status_code=404, detail=f"no node {key!r}")
+        return detail
+
+    @app.get("/api/memory/frames/{session}/{file:path}")
+    async def get_memory_frame(session: str, file: str) -> FileResponse:
+        path = memory_view().frame_path(session, file)
+        if path is None:
+            raise HTTPException(status_code=404, detail="no such frame")
+        return FileResponse(path, headers={"Cache-Control": "max-age=86400"})
 
     @app.get("/api/events")
     async def get_events(request: Request) -> EventSourceResponse:

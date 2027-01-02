@@ -292,3 +292,6 @@ ui/blob-report/
 
 experiments/
 python/traces
+
+# the pet's memory sessions (gpt_pet.memory): frames of the home
+python/memory/

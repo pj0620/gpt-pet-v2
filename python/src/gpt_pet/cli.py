@@ -1,6 +1,7 @@
 """`gpt-pet run`: the autonomous tick loop. `gpt-pet serve`: the loop plus the portal API.
 `gpt-pet experiment`: timed runs per test and bot config, totals appended to a CSV.
-`gpt-pet trace render DIR`: draw a recorded trace (what the pet saw, did, and where it was)."""
+`gpt-pet trace render DIR`: draw a recorded trace (what the pet saw, did, and where it was).
+`gpt-pet memory ...`: the knowledge-graph memory (import, extract, sync, stats, forget)."""
 from __future__ import annotations
 
 import argparse
@@ -95,6 +96,10 @@ def build_parser() -> argparse.ArgumentParser:
     attach.add_argument("--sim", default=None, help="MCP URL for ground truth (default: the pet's own, from /api/status)")
     attach.add_argument("--seconds", type=float, default=None, help="stop after this long (default: until Ctrl-C)")
     attach.add_argument("--no-render", action="store_true", help="do not draw the trace when recording stops")
+
+    from gpt_pet.memory.cli import add_parser as add_memory_parser
+
+    add_memory_parser(commands)
     return parser
 
 
@@ -206,6 +211,10 @@ def main(argv: list[str] | None = None) -> int:
         return experiment(args)
     if args.command == "trace":
         return trace(args)
+    if args.command == "memory":
+        from gpt_pet.memory.cli import memory_command
+
+        return memory_command(args)
     settings = load_settings(args.profile)
     try:
         if args.command == "serve":

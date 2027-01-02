@@ -180,12 +180,14 @@ class TraceRecorder:
         """Count `t` from now (the experiment harness starts the trace with its run clock)."""
         self._clock = time.monotonic()
 
-    def write(self, kind: str, record: Mapping[str, Any]) -> None:
+    def write(self, kind: str, record: Mapping[str, Any]) -> dict[str, Any] | None:
+        """Append one record; returns the line written (None once closed)."""
         if self._handle.closed:
-            return
+            return None
         line = {"t": round(time.monotonic() - self._clock, 2), "type": kind, **record}
         self._handle.write(json.dumps(line, default=str) + "\n")
         self._handle.flush()
+        return line
 
     def close(self) -> None:
         self._handle.close()
@@ -198,8 +200,12 @@ class TraceRecorder:
             suffix = ".png" if "png" in str(mime_type or "") else ".jpg"
             frame = f"{FRAMES_DIR}/{self._views:05d}-t{tick if tick is not None else 0}{suffix}"
             (self.directory / frame).write_bytes(image)
-        self.write("view", {"tick": tick, "seq": self._views, "by": by, "frame": frame, **view_summary(payload)})
+        self.write("view", {"tick": tick, "seq": self._views, "by": by, "frame": frame, **view_summary(payload), **self.view_extra(payload)})
         return frame
+
+    def view_extra(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        """More of a view to keep beside its frame (a memory session keeps every destination)."""
+        return {}
 
     # --- hooks -----------------------------------------------------------------------------
 

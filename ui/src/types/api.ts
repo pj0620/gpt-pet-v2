@@ -308,6 +308,117 @@ export interface AttentionEvent {
   attention: AttentionStatus;
 }
 
+// --- the knowledge-graph memory (/api/memory/*, gpt_pet.memory.view) ---------------------------
+
+/** The ontology's entities, plus the one robot node whose edges sum up its drives and greetings. */
+export const MEMORY_LABELS = ["Room", "Object", "Person", "Passageway", "Robot"] as const;
+export type MemoryLabel = (typeof MEMORY_LABELS)[number];
+
+export interface MemoryNode {
+  key: string;
+  label: MemoryLabel;
+  caption: string;
+  /** Neo4j properties: category, description, detector_label, appearance, posture, activity,
+   *  first_seen, last_seen, times_seen, confidence, x, z (map of the session that saw it). */
+  props: Record<string, unknown>;
+  sessions: string[];
+}
+
+/** LOCATED_IN, CONNECTS, NEAR, ON, USES between entities; DROVE_TO, GREETED from the robot. */
+export interface MemoryEdge {
+  type: string;
+  from: string;
+  to: string;
+  /** times, confidence, first_seen, last_seen; robot edges: times, outcomes, last_seen. */
+  props: Record<string, unknown>;
+}
+
+export interface MemoryGraph {
+  available: boolean;
+  /** Why the graph could not be read (no graph_url, Neo4j down), else null. */
+  error: string | null;
+  session?: string;
+  nodes: MemoryNode[];
+  edges: MemoryEdge[];
+}
+
+export interface MemorySession {
+  id: string;
+  started_at: string | null;
+  profile: string | null;
+  imported: boolean;
+  steps: number;
+  extractions: number;
+  answered: number;
+  unsynced: number;
+  cost_usd: number;
+}
+
+export interface MemorySessions {
+  sessions: MemorySession[];
+  /** A graph is configured ([memory] graph_url). */
+  graph: boolean;
+  /** The running pet's session when [memory] is on, else null. */
+  current: string | null;
+}
+
+export interface MemoryFrame {
+  session: string;
+  /** Relative to the session folder: `frames/00049-t11.jpg`. */
+  file: string;
+  tick: number | null;
+  at: string | null;
+  marker: number | null;
+  /** x0, y0, x1, y1 in the frame's pixels; null for frames recorded before boxes were kept. */
+  bbox: number[] | null;
+  detector_label: string | null;
+  confidence: number | null;
+}
+
+export interface MemoryRelation {
+  type: string;
+  outgoing: boolean;
+  other: string;
+  other_label: MemoryLabel;
+  other_caption: string;
+  times: number | null;
+  confidence: number | null;
+  first_seen: string | null;
+  last_seen: string | null;
+}
+
+export interface MemoryStepLink {
+  type: "DROVE_TO" | "GREETED";
+  session: string;
+  tick: number | null;
+  at: string | null;
+  outcome: string | null;
+  goal: string | null;
+}
+
+export interface MemoryNodeDetail {
+  node: MemoryNode;
+  relations: MemoryRelation[];
+  /** Newest first, at most 12. */
+  frames: MemoryFrame[];
+  steps: MemoryStepLink[];
+}
+
+/** An extraction landed (in the graph when `synced`). */
+export interface MemoryEvent {
+  type: "memory";
+  id: string;
+  session: string;
+  n: number;
+  steps: number[];
+  extracted: boolean;
+  skipped: string | null;
+  robot_room: string | null;
+  /** Keys this extraction added or mapped for the first time. */
+  added: string[];
+  synced: boolean;
+}
+
 export type PortalEvent =
   | AdkEvent
   | StateEvent
@@ -316,4 +427,5 @@ export type PortalEvent =
   | ImageEvent
   | StatsEvent
   | NoticeEvent
-  | AttentionEvent;
+  | AttentionEvent
+  | MemoryEvent;

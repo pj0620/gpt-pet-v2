@@ -1,0 +1,2693 @@
+{
+  "available": true,
+  "edges": [
+    {
+      "from": "object:sofa-ae4754",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:31:26.510+00:00",
+        "last_seen": "2027-01-01T04:31:26.510+00:00",
+        "times": 1
+      },
+      "to": "object:rug-e4eb28",
+      "type": "NEAR"
+    },
+    {
+      "from": "person:547f04",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:27:36.400+00:00",
+        "last_seen": "2027-01-01T04:27:36.400+00:00",
+        "times": 1
+      },
+      "to": "object:rug-e4eb28",
+      "type": "ON"
+    },
+    {
+      "from": "object:shoe-4c9408",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:23:49.030+00:00",
+        "last_seen": "2027-01-01T04:23:49.030+00:00",
+        "times": 1
+      },
+      "to": "object:rug-e4eb28",
+      "type": "ON"
+    },
+    {
+      "from": "object:sofa-ae4754",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T02:31:10.200+00:00",
+        "last_seen": "2027-01-01T04:34:23.630+00:00",
+        "times": 7
+      },
+      "to": "object:rug-e4eb28",
+      "type": "ON"
+    },
+    {
+      "from": "person:b98028",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:37:53.460+00:00",
+        "last_seen": "2027-01-01T04:37:53.460+00:00",
+        "times": 1
+      },
+      "to": "object:refrigerator-9bfb40",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:appliance-a76ef2",
+      "props": {
+        "confidence": 0.98,
+        "first_seen": "2027-01-01T04:36:12.770+00:00",
+        "last_seen": "2027-01-01T04:36:12.770+00:00",
+        "times": 1
+      },
+      "to": "object:refrigerator-9bfb40",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:cabinet-dcc2ef",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:25:44.370+00:00",
+        "last_seen": "2027-01-01T04:25:44.370+00:00",
+        "times": 1
+      },
+      "to": "object:refrigerator-9bfb40",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:cabinet-b58a54",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:25:39.330+00:00",
+        "last_seen": "2027-01-01T04:25:39.330+00:00",
+        "times": 1
+      },
+      "to": "object:refrigerator-9bfb40",
+      "type": "NEAR"
+    },
+    {
+      "from": "person:98689a",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:17:20.300+00:00",
+        "last_seen": "2027-01-01T04:17:20.300+00:00",
+        "times": 1
+      },
+      "to": "object:refrigerator-9bfb40",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:jacket-d94011",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:22:20.980+00:00",
+        "last_seen": "2027-01-01T04:22:20.980+00:00",
+        "times": 1
+      },
+      "to": "object:chair-7f05e2",
+      "type": "ON"
+    },
+    {
+      "from": "person:98689a",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:36:35.540+00:00",
+        "last_seen": "2027-01-01T04:36:39.980+00:00",
+        "times": 2
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:chair-428bcc",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:36:35.540+00:00",
+        "last_seen": "2027-01-01T04:36:39.980+00:00",
+        "times": 2
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:592114",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:32:02.440+00:00",
+        "last_seen": "2027-01-01T04:32:36.700+00:00",
+        "times": 2
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:c42a47",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:28:20.220+00:00",
+        "last_seen": "2027-01-01T04:36:39.980+00:00",
+        "times": 14
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:shoe-d177d1",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:26:44.510+00:00",
+        "last_seen": "2027-01-01T04:26:44.510+00:00",
+        "times": 1
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:television-54b991",
+      "props": {
+        "confidence": 0.8,
+        "first_seen": "2027-01-01T04:26:14.930+00:00",
+        "last_seen": "2027-01-01T04:26:14.930+00:00",
+        "times": 1
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:stove-ad756a",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:26:11.780+00:00",
+        "last_seen": "2027-01-01T04:26:11.780+00:00",
+        "times": 1
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:glass-56ae91",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:24:14.200+00:00",
+        "last_seen": "2027-01-01T04:24:14.200+00:00",
+        "times": 1
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:jacket-d94011",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:22:20.980+00:00",
+        "last_seen": "2027-01-01T04:27:58.090+00:00",
+        "times": 2
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:shoe-4c9408",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:21:58.030+00:00",
+        "last_seen": "2027-01-01T04:23:49.030+00:00",
+        "times": 2
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:220dbb",
+      "props": {
+        "confidence": 0.98,
+        "first_seen": "2027-01-01T04:21:09.440+00:00",
+        "last_seen": "2027-01-01T04:33:31.450+00:00",
+        "times": 16
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:547f04",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:19:10.930+00:00",
+        "last_seen": "2027-01-01T04:33:39.820+00:00",
+        "times": 10
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:tv-stand-d17ecd",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:15:06.900+00:00",
+        "last_seen": "2027-01-01T04:26:21.230+00:00",
+        "times": 9
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:television-fb91b4",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:15:06.900+00:00",
+        "last_seen": "2027-01-01T04:28:02.840+00:00",
+        "times": 14
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:glass-7b302a",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:13:58.360+00:00",
+        "last_seen": "2027-01-01T04:14:39.130+00:00",
+        "times": 2
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:311cb6",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:12:16.460+00:00",
+        "last_seen": "2027-01-01T04:14:39.130+00:00",
+        "times": 9
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:a645c3",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:12:44.210+00:00",
+        "last_seen": "2027-01-01T04:29:02.120+00:00",
+        "times": 7
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:b98028",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:12:44.210+00:00",
+        "last_seen": "2027-01-01T04:14:39.130+00:00",
+        "times": 9
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:4b867f",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:12:16.460+00:00",
+        "last_seen": "2027-01-01T04:14:39.130+00:00",
+        "times": 8
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:laptop-06ac0f",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:12:16.460+00:00",
+        "last_seen": "2027-01-01T04:28:11.520+00:00",
+        "times": 10
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:table-fd26c0",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2026-12-23T15:45:42.830+00:00",
+        "last_seen": "2027-01-01T04:28:02.840+00:00",
+        "times": 7
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:sofa-aefaf6",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2026-12-02T01:01:23.370+00:00",
+        "last_seen": "2027-01-01T04:27:33.150+00:00",
+        "times": 10
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:rug-e4eb28",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2026-12-03T03:21:00.730+00:00",
+        "last_seen": "2027-01-01T04:34:23.630+00:00",
+        "times": 29
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:chair-8bb5e9",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2026-12-03T03:42:27.560+00:00",
+        "last_seen": "2027-01-01T04:21:31.270+00:00",
+        "times": 16
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:chair-7f05e2",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2026-12-22T00:49:36.210+00:00",
+        "last_seen": "2027-01-01T04:32:07.450+00:00",
+        "times": 9
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:pillow-df7d0a",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2026-12-22T00:49:36.210+00:00",
+        "last_seen": "2027-01-01T04:34:23.630+00:00",
+        "times": 20
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:sofa-ae4754",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2026-12-22T00:49:36.210+00:00",
+        "last_seen": "2027-01-01T04:37:49.600+00:00",
+        "times": 50
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:table-2aeaa1",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2026-12-22T00:49:36.210+00:00",
+        "last_seen": "2027-01-01T04:21:58.030+00:00",
+        "times": 8
+      },
+      "to": "room:living-room",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "passage:doorway-9572dc",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:31:42.910+00:00",
+        "last_seen": "2027-01-01T04:31:42.910+00:00",
+        "times": 1
+      },
+      "to": "room:living-room",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "passage:doorway-a9e031",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:26:38.080+00:00",
+        "last_seen": "2027-01-01T04:34:29.280+00:00",
+        "times": 6
+      },
+      "to": "room:living-room",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "passage:opening-dae35d",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:23:43.560+00:00",
+        "last_seen": "2027-01-01T04:23:43.560+00:00",
+        "times": 1
+      },
+      "to": "room:living-room",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "passage:opening-c93cc9",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:22:29.540+00:00",
+        "last_seen": "2027-01-01T04:22:29.540+00:00",
+        "times": 1
+      },
+      "to": "room:living-room",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "passage:opening-0301b6",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:17:10.880+00:00",
+        "last_seen": "2027-01-01T04:32:32.840+00:00",
+        "times": 11
+      },
+      "to": "room:living-room",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "passage:doorway-97d09f",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:12:16.460+00:00",
+        "last_seen": "2027-01-01T04:30:00.920+00:00",
+        "times": 3
+      },
+      "to": "room:living-room",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "object:table-fd26c0",
+      "props": {
+        "confidence": 0.85,
+        "first_seen": "2027-01-01T04:37:30.230+00:00",
+        "last_seen": "2027-01-01T04:37:30.230+00:00",
+        "times": 1
+      },
+      "to": "object:office-chair-790477",
+      "type": "NEAR"
+    },
+    {
+      "from": "person:98689a",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:34:59.530+00:00",
+        "last_seen": "2027-01-01T04:34:59.530+00:00",
+        "times": 1
+      },
+      "to": "object:chair-4dec5f",
+      "type": "ON"
+    },
+    {
+      "from": "object:houseplant-40234c",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:28:57.490+00:00",
+        "last_seen": "2027-01-01T04:28:57.490+00:00",
+        "times": 1
+      },
+      "to": "object:cabinet-bfae0a",
+      "type": "ON"
+    },
+    {
+      "from": "person:220dbb",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:21:20.670+00:00",
+        "last_seen": "2027-01-01T04:21:20.670+00:00",
+        "times": 1
+      },
+      "to": "object:chair-8bb5e9",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:cabinet-b58a54",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:25:44.370+00:00",
+        "last_seen": "2027-01-01T04:25:44.370+00:00",
+        "times": 1
+      },
+      "to": "object:microwave-e565ba",
+      "type": "NEAR"
+    },
+    {
+      "from": "person:b98028",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:34:33.410+00:00",
+        "last_seen": "2027-01-01T04:37:12.910+00:00",
+        "times": 4
+      },
+      "to": "object:cabinet-e2b84d",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:stove-ad756a",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:30:43.420+00:00",
+        "last_seen": "2027-01-01T04:30:43.420+00:00",
+        "times": 1
+      },
+      "to": "object:cabinet-e2b84d",
+      "type": "NEAR"
+    },
+    {
+      "from": "passage:doorway-0d790f",
+      "props": {
+        "confidence": 0.8,
+        "first_seen": "2027-01-01T04:34:29.280+00:00",
+        "last_seen": "2027-01-01T04:34:29.280+00:00",
+        "times": 1
+      },
+      "to": "room:hallway",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "object:cabinet-bfae0a",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:29:10.610+00:00",
+        "last_seen": "2027-01-01T04:32:14.000+00:00",
+        "times": 2
+      },
+      "to": "room:hallway",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:mirror-cdb1d2",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:27:19.770+00:00",
+        "last_seen": "2027-01-01T04:27:19.770+00:00",
+        "times": 1
+      },
+      "to": "room:hallway",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "passage:doorway-a9e031",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:26:38.080+00:00",
+        "last_seen": "2027-01-01T04:34:29.280+00:00",
+        "times": 6
+      },
+      "to": "room:hallway",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "passage:doorway-97d09f",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:12:16.460+00:00",
+        "last_seen": "2027-01-01T04:12:16.460+00:00",
+        "times": 1
+      },
+      "to": "room:hallway",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "object:houseplant-40234c",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T00:58:21.160+00:00",
+        "last_seen": "2027-01-01T04:29:22.590+00:00",
+        "times": 4
+      },
+      "to": "room:hallway",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:98689a",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:36:06.750+00:00",
+        "last_seen": "2027-01-01T04:36:39.980+00:00",
+        "times": 4
+      },
+      "to": "object:chair-428bcc",
+      "type": "ON"
+    },
+    {
+      "from": "object:table-fd26c0",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:26:11.780+00:00",
+        "last_seen": "2027-01-01T04:26:11.780+00:00",
+        "times": 1
+      },
+      "to": "object:stove-ad756a",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:cabinet-dcc2ef",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:25:15.660+00:00",
+        "last_seen": "2027-01-01T04:25:15.660+00:00",
+        "times": 1
+      },
+      "to": "object:cabinet-1c5f41",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:stove-ad756a",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:25:15.660+00:00",
+        "last_seen": "2027-01-01T04:35:38.130+00:00",
+        "times": 2
+      },
+      "to": "object:cabinet-1c5f41",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:stove-ad756a",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:25:39.330+00:00",
+        "last_seen": "2027-01-01T04:25:39.330+00:00",
+        "times": 1
+      },
+      "to": "object:cabinet-dcc2ef",
+      "type": "NEAR"
+    },
+    {
+      "from": "person:a645c3",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:19:40.260+00:00",
+        "last_seen": "2027-01-01T04:21:36.590+00:00",
+        "times": 2
+      },
+      "to": "object:cabinet-6201df",
+      "type": "NEAR"
+    },
+    {
+      "from": "person:a645c3",
+      "props": {
+        "confidence": 0.85,
+        "first_seen": "2027-01-01T04:17:10.880+00:00",
+        "last_seen": "2027-01-01T04:17:10.880+00:00",
+        "times": 1
+      },
+      "to": "object:tv-stand-d17ecd",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:television-fb91b4",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:17:10.880+00:00",
+        "last_seen": "2027-01-01T04:26:21.230+00:00",
+        "times": 7
+      },
+      "to": "object:tv-stand-d17ecd",
+      "type": "ON"
+    },
+    {
+      "from": "object:television-fb91b4",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:15:06.900+00:00",
+        "last_seen": "2027-01-01T04:18:50.410+00:00",
+        "times": 2
+      },
+      "to": "object:tv-stand-d17ecd",
+      "type": "NEAR"
+    },
+    {
+      "from": "person:220dbb",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:26:59.610+00:00",
+        "last_seen": "2027-01-01T04:26:59.610+00:00",
+        "times": 1
+      },
+      "to": "object:laptop-06ac0f",
+      "type": "USES"
+    },
+    {
+      "from": "person:4b867f",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:13:28.830+00:00",
+        "last_seen": "2027-01-01T04:14:39.130+00:00",
+        "times": 7
+      },
+      "to": "object:laptop-06ac0f",
+      "type": "USES"
+    },
+    {
+      "from": "person:311cb6",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:12:16.460+00:00",
+        "last_seen": "2027-01-01T04:12:16.460+00:00",
+        "times": 1
+      },
+      "to": "object:laptop-06ac0f",
+      "type": "USES"
+    },
+    {
+      "from": "object:office-chair-790477",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:37:44.730+00:00",
+        "last_seen": "2027-01-01T04:37:49.600+00:00",
+        "times": 2
+      },
+      "to": "object:table-fd26c0",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:chair-7f05e2",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:28:10.790+00:00",
+        "last_seen": "2027-01-01T04:28:10.790+00:00",
+        "times": 1
+      },
+      "to": "object:table-fd26c0",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:television-fb91b4",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:27:58.090+00:00",
+        "last_seen": "2027-01-01T04:27:58.090+00:00",
+        "times": 1
+      },
+      "to": "object:table-fd26c0",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:jacket-d94011",
+      "props": {
+        "confidence": 0.8,
+        "first_seen": "2027-01-01T04:27:58.090+00:00",
+        "last_seen": "2027-01-01T04:27:58.090+00:00",
+        "times": 1
+      },
+      "to": "object:table-fd26c0",
+      "type": "ON"
+    },
+    {
+      "from": "object:chair-4dec5f",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2026-12-23T05:21:02.790+00:00",
+        "last_seen": "2027-01-01T04:34:59.530+00:00",
+        "times": 2
+      },
+      "to": "object:table-fd26c0",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:refrigerator-9bfb40",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:36:20.720+00:00",
+        "last_seen": "2027-01-01T04:36:20.720+00:00",
+        "times": 1
+      },
+      "to": "object:appliance-a76ef2",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:microwave-aa1f62",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:36:12.770+00:00",
+        "last_seen": "2027-01-01T04:36:20.720+00:00",
+        "times": 2
+      },
+      "to": "object:appliance-a76ef2",
+      "type": "ON"
+    },
+    {
+      "from": "person:220dbb",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:21:58.030+00:00",
+        "last_seen": "2027-01-01T04:21:58.030+00:00",
+        "times": 1
+      },
+      "to": "object:table-2aeaa1",
+      "type": "NEAR"
+    },
+    {
+      "from": "person:b98028",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:14:01.810+00:00",
+        "last_seen": "2027-01-01T04:14:39.130+00:00",
+        "times": 2
+      },
+      "to": "object:glass-7b302a",
+      "type": "USES"
+    },
+    {
+      "from": "object:shoe-3737e5",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:37:06.550+00:00",
+        "last_seen": "2027-01-01T04:37:06.550+00:00",
+        "times": 1
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:chair-428bcc",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:36:06.750+00:00",
+        "last_seen": "2027-01-01T04:36:25.400+00:00",
+        "times": 2
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:appliance-a76ef2",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:35:52.790+00:00",
+        "last_seen": "2027-01-01T04:36:20.720+00:00",
+        "times": 3
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:microwave-aa1f62",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:35:52.790+00:00",
+        "last_seen": "2027-01-01T04:36:20.720+00:00",
+        "times": 3
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:cabinet-9c6c26",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:34:42.710+00:00",
+        "last_seen": "2027-01-01T04:35:18.240+00:00",
+        "times": 2
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:b98028",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:34:33.410+00:00",
+        "last_seen": "2027-01-01T04:37:53.460+00:00",
+        "times": 7
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:office-chair-790477",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:31:48.350+00:00",
+        "last_seen": "2027-01-01T04:37:49.600+00:00",
+        "times": 5
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:cabinet-e2b84d",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:29:41.810+00:00",
+        "last_seen": "2027-01-01T04:37:57.940+00:00",
+        "times": 10
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:floor-4e381c",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:25:09.040+00:00",
+        "last_seen": "2027-01-01T04:35:18.240+00:00",
+        "times": 4
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:220dbb",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:19:56.040+00:00",
+        "last_seen": "2027-01-01T04:20:09.560+00:00",
+        "times": 2
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:sink-828dda",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:19:40.260+00:00",
+        "last_seen": "2027-01-01T04:19:40.260+00:00",
+        "times": 1
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:rug-e4eb28",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:18:01.370+00:00",
+        "last_seen": "2027-01-01T04:19:40.260+00:00",
+        "times": 2
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:592114",
+      "props": {
+        "confidence": 0.8,
+        "first_seen": "2027-01-01T04:17:50.920+00:00",
+        "last_seen": "2027-01-01T04:17:50.920+00:00",
+        "times": 1
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:98689a",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:17:20.300+00:00",
+        "last_seen": "2027-01-01T04:36:25.400+00:00",
+        "times": 5
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:a645c3",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:17:41.240+00:00",
+        "last_seen": "2027-01-01T04:23:03.390+00:00",
+        "times": 5
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:refrigerator-9bfb40",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:17:20.300+00:00",
+        "last_seen": "2027-01-01T04:37:53.460+00:00",
+        "times": 9
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "person:4b867f",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:17:41.240+00:00",
+        "last_seen": "2027-01-01T04:17:41.240+00:00",
+        "times": 1
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:shoe-2a80ba",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:18:01.370+00:00",
+        "last_seen": "2027-01-01T04:19:40.260+00:00",
+        "times": 2
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:cabinet-1c5f41",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2026-12-22T00:48:48.520+00:00",
+        "last_seen": "2027-01-01T04:31:21.190+00:00",
+        "times": 19
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:microwave-e565ba",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2026-12-22T00:48:59.000+00:00",
+        "last_seen": "2027-01-01T04:25:44.370+00:00",
+        "times": 6
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:refrigerator-98413e",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2026-12-22T00:49:31.520+00:00",
+        "last_seen": "2027-01-01T04:35:48.890+00:00",
+        "times": 7
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:chair-4dec5f",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2026-12-22T00:54:04.150+00:00",
+        "last_seen": "2027-01-01T04:35:26.410+00:00",
+        "times": 8
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:cabinet-b58a54",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2026-12-23T04:43:00.260+00:00",
+        "last_seen": "2027-01-01T04:25:44.370+00:00",
+        "times": 3
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:stove-ad756a",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2026-12-23T05:20:02.460+00:00",
+        "last_seen": "2027-01-01T04:37:26.770+00:00",
+        "times": 11
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:table-fd26c0",
+      "props": {
+        "confidence": 0.98,
+        "first_seen": "2026-12-23T05:21:02.790+00:00",
+        "last_seen": "2027-01-01T04:37:49.600+00:00",
+        "times": 8
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:cabinet-dcc2ef",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T00:55:25.540+00:00",
+        "last_seen": "2027-01-01T04:37:22.900+00:00",
+        "times": 4
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "object:cabinet-6201df",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T02:31:54.120+00:00",
+        "last_seen": "2027-01-01T04:24:52.960+00:00",
+        "times": 11
+      },
+      "to": "room:kitchen",
+      "type": "LOCATED_IN"
+    },
+    {
+      "from": "passage:doorway-9572dc",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:31:42.910+00:00",
+        "last_seen": "2027-01-01T04:31:42.910+00:00",
+        "times": 1
+      },
+      "to": "room:kitchen",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "passage:doorway-97d09f",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:25:05.240+00:00",
+        "last_seen": "2027-01-01T04:30:00.920+00:00",
+        "times": 2
+      },
+      "to": "room:kitchen",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "passage:opening-dae35d",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:23:43.560+00:00",
+        "last_seen": "2027-01-01T04:23:43.560+00:00",
+        "times": 1
+      },
+      "to": "room:kitchen",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "passage:opening-c93cc9",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:22:29.540+00:00",
+        "last_seen": "2027-01-01T04:22:29.540+00:00",
+        "times": 1
+      },
+      "to": "room:kitchen",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "passage:opening-0301b6",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:17:10.880+00:00",
+        "last_seen": "2027-01-01T04:32:32.840+00:00",
+        "times": 11
+      },
+      "to": "room:kitchen",
+      "type": "CONNECTS"
+    },
+    {
+      "from": "person:547f04",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:30:58.840+00:00",
+        "last_seen": "2027-01-01T04:33:39.820+00:00",
+        "times": 2
+      },
+      "to": "object:sofa-ae4754",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:rug-e4eb28",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:12:16.460+00:00",
+        "last_seen": "2027-01-01T04:33:46.750+00:00",
+        "times": 3
+      },
+      "to": "object:sofa-ae4754",
+      "type": "NEAR"
+    },
+    {
+      "from": "person:220dbb",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:21:09.440+00:00",
+        "last_seen": "2027-01-01T04:33:06.690+00:00",
+        "times": 5
+      },
+      "to": "object:sofa-ae4754",
+      "type": "NEAR"
+    },
+    {
+      "from": "person:a645c3",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:23:14.740+00:00",
+        "last_seen": "2027-01-01T04:28:11.520+00:00",
+        "times": 3
+      },
+      "to": "object:sofa-ae4754",
+      "type": "NEAR"
+    },
+    {
+      "from": "object:pillow-df7d0a",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2026-12-22T00:49:36.210+00:00",
+        "last_seen": "2027-01-01T04:34:23.630+00:00",
+        "times": 15
+      },
+      "to": "object:sofa-ae4754",
+      "type": "ON"
+    },
+    {
+      "from": "object:rug-e4eb28",
+      "props": {
+        "confidence": 0.9,
+        "first_seen": "2027-01-01T04:33:06.690+00:00",
+        "last_seen": "2027-01-01T04:33:06.690+00:00",
+        "times": 1
+      },
+      "to": "object:sofa-ae4754",
+      "type": "ON"
+    },
+    {
+      "from": "person:592114",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:32:02.440+00:00",
+        "last_seen": "2027-01-01T04:32:36.700+00:00",
+        "times": 2
+      },
+      "to": "object:sofa-ae4754",
+      "type": "ON"
+    },
+    {
+      "from": "person:c42a47",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:28:20.220+00:00",
+        "last_seen": "2027-01-01T04:36:39.980+00:00",
+        "times": 13
+      },
+      "to": "object:sofa-ae4754",
+      "type": "ON"
+    },
+    {
+      "from": "person:220dbb",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:26:44.510+00:00",
+        "last_seen": "2027-01-01T04:31:26.510+00:00",
+        "times": 6
+      },
+      "to": "object:sofa-ae4754",
+      "type": "ON"
+    },
+    {
+      "from": "person:a645c3",
+      "props": {
+        "confidence": 0.95,
+        "first_seen": "2027-01-01T04:26:44.510+00:00",
+        "last_seen": "2027-01-01T04:26:44.510+00:00",
+        "times": 1
+      },
+      "to": "object:sofa-ae4754",
+      "type": "ON"
+    },
+    {
+      "from": "person:311cb6",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:12:16.460+00:00",
+        "last_seen": "2027-01-01T04:14:39.130+00:00",
+        "times": 8
+      },
+      "to": "object:sofa-ae4754",
+      "type": "ON"
+    },
+    {
+      "from": "person:b98028",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:12:44.210+00:00",
+        "last_seen": "2027-01-01T04:14:39.130+00:00",
+        "times": 7
+      },
+      "to": "object:sofa-ae4754",
+      "type": "ON"
+    },
+    {
+      "from": "person:4b867f",
+      "props": {
+        "confidence": 1.0,
+        "first_seen": "2027-01-01T04:13:28.830+00:00",
+        "last_seen": "2027-01-01T04:14:39.130+00:00",
+        "times": 7
+      },
+      "to": "object:sofa-ae4754",
+      "type": "ON"
+    },
+    {
+      "from": "person:547f04",
+      "props": {
+        "confidence": 0.85,
+        "first_seen": "2027-01-01T04:22:58.830+00:00",
+        "last_seen": "2027-01-01T04:22:58.830+00:00",
+        "times": 1
+      },
+      "to": "object:sofa-ae4754",
+      "type": "ON"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:31:29.590+00:00",
+        "outcomes": ["succeeded", "interrupted"],
+        "times": 2
+      },
+      "to": "object:sink-828dda",
+      "type": "DROVE_TO"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:32:03.610+00:00",
+        "outcomes": ["succeeded", "interrupted", "failed"],
+        "times": 4
+      },
+      "to": "object:sofa-ae4754",
+      "type": "DROVE_TO"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:37:09.290+00:00",
+        "outcomes": ["succeeded"],
+        "times": 1
+      },
+      "to": "object:stove-ad756a",
+      "type": "DROVE_TO"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:30:01.000+00:00",
+        "outcomes": ["succeeded", "interrupted"],
+        "times": 3
+      },
+      "to": "passage:doorway-97d09f",
+      "type": "DROVE_TO"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:32:39.720+00:00",
+        "outcomes": ["interrupted", "succeeded"],
+        "times": 2
+      },
+      "to": "passage:doorway-a9e031",
+      "type": "DROVE_TO"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:27:53.710+00:00",
+        "outcomes": ["interrupted", "succeeded", "failed"],
+        "times": 4
+      },
+      "to": "passage:opening-0301b6",
+      "type": "DROVE_TO"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:22:49.520+00:00",
+        "outcomes": ["succeeded"],
+        "times": 1
+      },
+      "to": "passage:opening-c93cc9",
+      "type": "DROVE_TO"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:24:10.300+00:00",
+        "outcomes": ["interrupted"],
+        "times": 1
+      },
+      "to": "passage:opening-dae35d",
+      "type": "DROVE_TO"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:22:16.740+00:00",
+        "outcomes": ["unknown"],
+        "times": 1
+      },
+      "to": "person:220dbb",
+      "type": "GREETED"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:32:57.800+00:00",
+        "outcomes": ["not_interested"],
+        "times": 5
+      },
+      "to": "person:311cb6",
+      "type": "GREETED"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:19:35.240+00:00",
+        "outcomes": ["not_interested"],
+        "times": 2
+      },
+      "to": "person:4b867f",
+      "type": "GREETED"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:18:12.660+00:00",
+        "outcomes": ["unknown"],
+        "times": 1
+      },
+      "to": "person:98689a",
+      "type": "GREETED"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:29:17.030+00:00",
+        "outcomes": ["not_interested"],
+        "times": 5
+      },
+      "to": "person:a645c3",
+      "type": "GREETED"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:35:13.010+00:00",
+        "outcomes": ["not_interested", "unknown", "interested"],
+        "times": 9
+      },
+      "to": "person:b98028",
+      "type": "GREETED"
+    },
+    {
+      "from": "robot",
+      "props": {
+        "last_seen": "2027-01-01T04:32:57.800+00:00",
+        "outcomes": ["unknown"],
+        "times": 1
+      },
+      "to": "person:c42a47",
+      "type": "GREETED"
+    }
+  ],
+  "error": null,
+  "nodes": [
+    {
+      "caption": "living room",
+      "key": "room:living-room",
+      "label": "Room",
+      "props": {
+        "category": "living room",
+        "confidence": 1.0,
+        "description": "white sofa visible in background of frame 1",
+        "first_seen": "2026-12-02T01:02:06.500+00:00",
+        "key": "room:living-room",
+        "kind": "living_room",
+        "last_seen": "2027-01-01T04:37:57.940+00:00",
+        "name": "living room",
+        "times_seen": 0
+      },
+      "sessions": [
+        "run-20261202T010056Z",
+        "run-20261203T032047Z",
+        "run-20261203T034209Z",
+        "run-20261222T004838Z",
+        "run-20261223T044244Z",
+        "run-20261223T051852Z",
+        "run-20261223T154538Z",
+        "run-20270101T005259Z",
+        "run-20270101T023046Z",
+        "run-20270101T031653Z",
+        "run-20270101T034911Z"
+      ]
+    },
+    {
+      "caption": "kitchen",
+      "key": "room:kitchen",
+      "label": "Room",
+      "props": {
+        "category": "kitchen",
+        "confidence": 1.0,
+        "description": "dark grey cabinets, grey wood-plank floor",
+        "first_seen": "2026-12-03T03:42:38.810+00:00",
+        "key": "room:kitchen",
+        "kind": "kitchen",
+        "last_seen": "2027-01-01T04:37:57.940+00:00",
+        "name": "kitchen",
+        "times_seen": 0
+      },
+      "sessions": [
+        "run-20261203T034209Z",
+        "run-20261222T004838Z",
+        "run-20261223T044244Z",
+        "run-20261223T051852Z",
+        "run-20261223T154538Z",
+        "run-20270101T005259Z",
+        "run-20270101T023046Z",
+        "run-20270101T031653Z",
+        "run-20270101T034911Z"
+      ]
+    },
+    {
+      "caption": "cabinet",
+      "key": "object:cabinet-e2b84d",
+      "label": "Object",
+      "props": {
+        "category": "cabinet",
+        "confidence": 1.0,
+        "description": "dark grey lower kitchen cabinets with metallic vertical handles",
+        "detector_label": "Wardrobe",
+        "detector_label_correct": "no",
+        "first_seen": "2027-01-01T04:29:41.810+00:00",
+        "key": "object:cabinet-e2b84d",
+        "last_seen": "2027-01-01T04:37:57.940+00:00",
+        "times_seen": 17,
+        "x": 1.98,
+        "z": 1.66
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "refrigerator",
+      "key": "object:refrigerator-9bfb40",
+      "label": "Object",
+      "props": {
+        "category": "refrigerator",
+        "confidence": 1.0,
+        "description": "stainless steel refrigerator door next to standing person",
+        "detector_label": "Fridge",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:17:20.300+00:00",
+        "key": "object:refrigerator-9bfb40",
+        "last_seen": "2027-01-01T04:37:53.460+00:00",
+        "times_seen": 11,
+        "x": 1.97,
+        "z": 3.43
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "person",
+      "key": "person:b98028",
+      "label": "Person",
+      "props": {
+        "activity": "",
+        "appearance": "a person",
+        "category": "person",
+        "confidence": 1.0,
+        "description": "a person",
+        "detector_label": "Person",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:12:44.210+00:00",
+        "key": "person:b98028",
+        "last_seen": "2027-01-01T04:37:53.460+00:00",
+        "posture": "n/a",
+        "times_seen": 34
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "sofa",
+      "key": "object:sofa-ae4754",
+      "label": "Object",
+      "props": {
+        "category": "sofa",
+        "confidence": 1.0,
+        "description": "white sectional sofa visible in background room",
+        "detector_label": "Sofa",
+        "detector_label_correct": "yes",
+        "first_seen": "2026-12-22T00:49:36.210+00:00",
+        "key": "object:sofa-ae4754",
+        "last_seen": "2027-01-01T04:37:49.600+00:00",
+        "times_seen": 70,
+        "x": 1.26,
+        "z": -0.89
+      },
+      "sessions": ["run-20261222T004838Z", "run-20270101T023046Z", "run-20270101T031653Z", "run-20270101T034911Z"]
+    },
+    {
+      "caption": "table",
+      "key": "object:table-fd26c0",
+      "label": "Object",
+      "props": {
+        "category": "table",
+        "confidence": 0.98,
+        "description": "dark wooden table or tall bar-style table with legs",
+        "detector_label": "Shelf",
+        "detector_label_correct": "no",
+        "first_seen": "2026-12-23T05:21:02.790+00:00",
+        "key": "object:table-fd26c0",
+        "last_seen": "2027-01-01T04:37:49.600+00:00",
+        "times_seen": 15,
+        "x": 0.48,
+        "z": 1.33
+      },
+      "sessions": ["run-20261223T051852Z", "run-20261223T154538Z", "run-20270101T023046Z", "run-20270101T034911Z"]
+    },
+    {
+      "caption": "chair",
+      "key": "object:office-chair-790477",
+      "label": "Object",
+      "props": {
+        "category": "chair",
+        "confidence": 0.95,
+        "description": "black office chair with wheels and a dark jacket draped over the back",
+        "detector_label": "Cabinet",
+        "detector_label_correct": "no",
+        "first_seen": "2027-01-01T04:31:48.350+00:00",
+        "key": "object:office-chair-790477",
+        "last_seen": "2027-01-01T04:37:49.600+00:00",
+        "times_seen": 5,
+        "x": 0.48,
+        "z": 1.33
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "stove",
+      "key": "object:stove-ad756a",
+      "label": "Object",
+      "props": {
+        "category": "stove",
+        "confidence": 1.0,
+        "description": "stainless steel oven or stove door with metallic handle",
+        "detector_label": "Oven",
+        "detector_label_correct": "yes",
+        "first_seen": "2026-12-23T05:20:02.460+00:00",
+        "key": "object:stove-ad756a",
+        "last_seen": "2027-01-01T04:37:26.770+00:00",
+        "times_seen": 17,
+        "x": 1.94,
+        "z": 3.11
+      },
+      "sessions": ["run-20261223T051852Z", "run-20270101T005259Z", "run-20270101T034911Z"]
+    },
+    {
+      "caption": "cabinet",
+      "key": "object:cabinet-dcc2ef",
+      "label": "Object",
+      "props": {
+        "category": "cabinet",
+        "confidence": 1.0,
+        "description": "dark grey kitchen cabinets under the counter",
+        "detector_label": "Wardrobe",
+        "detector_label_correct": "no",
+        "first_seen": "2027-01-01T00:55:25.540+00:00",
+        "key": "object:cabinet-dcc2ef",
+        "last_seen": "2027-01-01T04:37:22.900+00:00",
+        "times_seen": 4,
+        "x": 1.98,
+        "z": 1.66
+      },
+      "sessions": ["run-20270101T005259Z", "run-20270101T034911Z"]
+    },
+    {
+      "caption": "shoe",
+      "key": "object:shoe-3737e5",
+      "label": "Object",
+      "props": {
+        "category": "shoe",
+        "confidence": 0.9,
+        "description": "dark patterned socks on the feet",
+        "detector_label": "Shoe",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:37:06.550+00:00",
+        "key": "object:shoe-3737e5",
+        "last_seen": "2027-01-01T04:37:06.550+00:00",
+        "times_seen": 1,
+        "x": 2.26,
+        "z": 3.15
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "person",
+      "key": "person:98689a",
+      "label": "Person",
+      "props": {
+        "activity": "",
+        "appearance": "a person",
+        "category": "person",
+        "confidence": 1.0,
+        "description": "a person",
+        "detector_label": "Person",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:17:20.300+00:00",
+        "key": "person:98689a",
+        "last_seen": "2027-01-01T04:36:39.980+00:00",
+        "posture": "n/a",
+        "times_seen": 11
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "chair",
+      "key": "object:chair-428bcc",
+      "label": "Object",
+      "props": {
+        "category": "chair",
+        "confidence": 1.0,
+        "description": "dark wooden chair that person f1m1 is sitting on",
+        "detector_label": "Chair",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:36:06.750+00:00",
+        "key": "object:chair-428bcc",
+        "last_seen": "2027-01-01T04:36:39.980+00:00",
+        "times_seen": 4,
+        "x": 1.3,
+        "z": 1.79
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "person",
+      "key": "person:c42a47",
+      "label": "Person",
+      "props": {
+        "activity": "",
+        "appearance": "a person",
+        "category": "person",
+        "confidence": 1.0,
+        "description": "a person",
+        "detector_label": "Person",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:28:20.220+00:00",
+        "key": "person:c42a47",
+        "last_seen": "2027-01-01T04:36:39.980+00:00",
+        "posture": "n/a",
+        "times_seen": 20
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "dishwasher",
+      "key": "object:appliance-a76ef2",
+      "label": "Object",
+      "props": {
+        "category": "dishwasher",
+        "confidence": 1.0,
+        "description": "stainless steel built-in dishwasher on the left of refrigerator",
+        "detector_label": "Oven",
+        "detector_label_correct": "no",
+        "first_seen": "2027-01-01T04:35:52.790+00:00",
+        "key": "object:appliance-a76ef2",
+        "last_seen": "2027-01-01T04:36:20.720+00:00",
+        "times_seen": 3,
+        "x": 2.97,
+        "z": 2.3
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "microwave",
+      "key": "object:microwave-aa1f62",
+      "label": "Object",
+      "props": {
+        "category": "microwave",
+        "confidence": 1.0,
+        "description": "microwave or toaster oven in cabinet niche above the dishwasher",
+        "first_seen": "2027-01-01T04:35:52.790+00:00",
+        "key": "object:microwave-aa1f62",
+        "last_seen": "2027-01-01T04:36:20.720+00:00",
+        "times_seen": 3
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "refrigerator",
+      "key": "object:refrigerator-98413e",
+      "label": "Object",
+      "props": {
+        "category": "refrigerator",
+        "confidence": 1.0,
+        "description": "stainless steel refrigerator door and kitchen floor kickplate",
+        "detector_label": "Bed",
+        "detector_label_correct": "no",
+        "first_seen": "2026-12-22T00:49:31.520+00:00",
+        "key": "object:refrigerator-98413e",
+        "last_seen": "2027-01-01T04:35:48.890+00:00",
+        "times_seen": 8,
+        "x": 2.82,
+        "z": 2.45
+      },
+      "sessions": [
+        "run-20261222T004838Z",
+        "run-20261223T044244Z",
+        "run-20261223T051852Z",
+        "run-20270101T031653Z",
+        "run-20270101T034911Z"
+      ]
+    },
+    {
+      "caption": "chair",
+      "key": "object:chair-4dec5f",
+      "label": "Object",
+      "props": {
+        "category": "chair",
+        "confidence": 1.0,
+        "description": "dark wooden chair leg",
+        "detector_label": "Person",
+        "detector_label_correct": "no",
+        "first_seen": "2026-12-22T00:54:04.150+00:00",
+        "key": "object:chair-4dec5f",
+        "last_seen": "2027-01-01T04:35:26.410+00:00",
+        "times_seen": 13,
+        "x": 0.49,
+        "z": 2.91
+      },
+      "sessions": [
+        "run-20261222T004838Z",
+        "run-20261223T051852Z",
+        "run-20270101T005259Z",
+        "run-20270101T031653Z",
+        "run-20270101T034911Z"
+      ]
+    },
+    {
+      "caption": "cabinet",
+      "key": "object:cabinet-9c6c26",
+      "label": "Object",
+      "props": {
+        "category": "cabinet",
+        "confidence": 0.9,
+        "description": "white overhead kitchen cabinets",
+        "detector_label": "Cabinet",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:34:42.710+00:00",
+        "key": "object:cabinet-9c6c26",
+        "last_seen": "2027-01-01T04:35:18.240+00:00",
+        "times_seen": 7,
+        "x": 2.75,
+        "z": 3.29
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "floor",
+      "key": "object:floor-4e381c",
+      "label": "Object",
+      "props": {
+        "category": "floor",
+        "confidence": 1.0,
+        "description": "grey wood-plank floor",
+        "detector_label": "Bed",
+        "detector_label_correct": "no",
+        "first_seen": "2027-01-01T04:25:09.040+00:00",
+        "key": "object:floor-4e381c",
+        "last_seen": "2027-01-01T04:35:18.240+00:00",
+        "times_seen": 6,
+        "x": 2.06,
+        "z": 1.84
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "hallway",
+      "key": "room:hallway",
+      "label": "Room",
+      "props": {
+        "category": "hallway",
+        "confidence": 0.95,
+        "description": "narrow hallway with cabinet visible at the end",
+        "first_seen": "2027-01-01T00:58:21.160+00:00",
+        "key": "room:hallway",
+        "kind": "hallway",
+        "last_seen": "2027-01-01T04:34:33.410+00:00",
+        "name": "hallway",
+        "times_seen": 0
+      },
+      "sessions": ["run-20270101T005259Z", "run-20270101T023046Z", "run-20270101T034911Z"]
+    },
+    {
+      "caption": "mirror",
+      "key": "object:mirror-cdb1d2",
+      "label": "Object",
+      "props": {
+        "category": "mirror",
+        "confidence": 1.0,
+        "description": "gold-framed wall mirror",
+        "detector_label": "Mirror",
+        "detector_label_correct": "yes",
+        "first_seen": "2026-12-23T04:44:06.290+00:00",
+        "key": "object:mirror-cdb1d2",
+        "last_seen": "2027-01-01T04:34:29.280+00:00",
+        "times_seen": 11,
+        "x": 0.36,
+        "z": -7.12
+      },
+      "sessions": ["run-20261223T044244Z", "run-20270101T034911Z"]
+    },
+    {
+      "caption": "doorway",
+      "key": "passage:doorway-a9e031",
+      "label": "Passageway",
+      "props": {
+        "category": "doorway",
+        "confidence": 1.0,
+        "description": "doorway leading to the hallway corridor",
+        "detector_label": "doorway",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:26:38.080+00:00",
+        "key": "passage:doorway-a9e031",
+        "last_seen": "2027-01-01T04:34:29.280+00:00",
+        "times_seen": 7,
+        "x": 4.47,
+        "z": 0.63
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "doorway",
+      "key": "passage:doorway-0d790f",
+      "label": "Passageway",
+      "props": {
+        "category": "doorway",
+        "confidence": 0.8,
+        "description": "doorway in the hallway leading to bathroom",
+        "detector_label": "doorway",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:34:29.280+00:00",
+        "key": "passage:doorway-0d790f",
+        "last_seen": "2027-01-01T04:34:29.280+00:00",
+        "times_seen": 1,
+        "x": 5.71,
+        "z": 0.24
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "rug",
+      "key": "object:rug-e4eb28",
+      "label": "Object",
+      "props": {
+        "category": "rug",
+        "confidence": 1.0,
+        "description": "striped rug on the floor under the sofa",
+        "detector_label": "Rug",
+        "detector_label_correct": "yes",
+        "first_seen": "2026-12-03T03:21:00.730+00:00",
+        "key": "object:rug-e4eb28",
+        "last_seen": "2027-01-01T04:34:23.630+00:00",
+        "times_seen": 45,
+        "x": 1.44,
+        "z": 0.34
+      },
+      "sessions": [
+        "run-20261203T032047Z",
+        "run-20261203T034209Z",
+        "run-20261222T004838Z",
+        "run-20270101T005259Z",
+        "run-20270101T023046Z",
+        "run-20270101T031653Z",
+        "run-20270101T034911Z"
+      ]
+    },
+    {
+      "caption": "pillow",
+      "key": "object:pillow-df7d0a",
+      "label": "Object",
+      "props": {
+        "category": "pillow",
+        "confidence": 1.0,
+        "description": "white pillow on sofa",
+        "detector_label": "Pillow",
+        "detector_label_correct": "yes",
+        "first_seen": "2026-12-22T00:49:36.210+00:00",
+        "key": "object:pillow-df7d0a",
+        "last_seen": "2027-01-01T04:34:23.630+00:00",
+        "times_seen": 40,
+        "x": 1.5,
+        "z": -0.02
+      },
+      "sessions": [
+        "run-20261222T004838Z",
+        "run-20270101T005259Z",
+        "run-20270101T023046Z",
+        "run-20270101T031653Z",
+        "run-20270101T034911Z"
+      ]
+    },
+    {
+      "caption": "person",
+      "key": "person:547f04",
+      "label": "Person",
+      "props": {
+        "activity": "",
+        "appearance": "a person",
+        "category": "person",
+        "confidence": 0.95,
+        "description": "a person",
+        "detector_label": "Person",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:19:10.930+00:00",
+        "key": "person:547f04",
+        "last_seen": "2027-01-01T04:33:39.820+00:00",
+        "posture": "n/a",
+        "times_seen": 24
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "person",
+      "key": "person:220dbb",
+      "label": "Person",
+      "props": {
+        "activity": "",
+        "appearance": "a person",
+        "category": "person",
+        "confidence": 0.98,
+        "description": "a person",
+        "detector_label": "Person",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:19:56.040+00:00",
+        "key": "person:220dbb",
+        "last_seen": "2027-01-01T04:33:31.450+00:00",
+        "posture": "n/a",
+        "times_seen": 45
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "person",
+      "key": "person:592114",
+      "label": "Person",
+      "props": {
+        "activity": "",
+        "appearance": "a person",
+        "category": "person",
+        "confidence": 0.9,
+        "description": "a person",
+        "detector_label": "Person",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:17:50.920+00:00",
+        "key": "person:592114",
+        "last_seen": "2027-01-01T04:32:36.700+00:00",
+        "posture": "n/a",
+        "times_seen": 3
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "doorway",
+      "key": "passage:opening-0301b6",
+      "label": "Passageway",
+      "props": {
+        "category": "doorway",
+        "confidence": 0.99,
+        "description": "large open doorway leading back to the kitchen area",
+        "detector_label": "opening",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:17:10.880+00:00",
+        "key": "passage:opening-0301b6",
+        "last_seen": "2027-01-01T04:32:32.840+00:00",
+        "times_seen": 21,
+        "x": 1.37,
+        "z": 0.06
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "cabinet",
+      "key": "object:cabinet-bfae0a",
+      "label": "Object",
+      "props": {
+        "category": "cabinet",
+        "confidence": 0.95,
+        "description": "light wood shelving cabinet unit in the hallway",
+        "detector_label": "SideTable",
+        "detector_label_correct": "no",
+        "first_seen": "2026-12-23T04:45:17.790+00:00",
+        "key": "object:cabinet-bfae0a",
+        "last_seen": "2027-01-01T04:32:14.000+00:00",
+        "times_seen": 10,
+        "x": 3.32,
+        "z": -1.93
+      },
+      "sessions": ["run-20261223T044244Z", "run-20261223T051852Z", "run-20270101T034911Z"]
+    },
+    {
+      "caption": "chair",
+      "key": "object:chair-7f05e2",
+      "label": "Object",
+      "props": {
+        "category": "chair",
+        "confidence": 0.95,
+        "description": "black chair with a dark jacket draped over its back",
+        "detector_label": "Cat",
+        "detector_label_correct": "no",
+        "first_seen": "2026-12-22T00:49:36.210+00:00",
+        "key": "object:chair-7f05e2",
+        "last_seen": "2027-01-01T04:32:07.450+00:00",
+        "times_seen": 10,
+        "x": 0.88,
+        "z": -0.24
+      },
+      "sessions": ["run-20261222T004838Z", "run-20261223T051852Z", "run-20270101T034911Z"]
+    },
+    {
+      "caption": "doorway",
+      "key": "passage:doorway-9572dc",
+      "label": "Passageway",
+      "props": {
+        "category": "doorway",
+        "confidence": 0.95,
+        "description": "opening between kitchen and living room",
+        "detector_label": "opening",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:31:42.910+00:00",
+        "key": "passage:doorway-9572dc",
+        "last_seen": "2027-01-01T04:31:42.910+00:00",
+        "times_seen": 2,
+        "x": 1.98,
+        "z": 1.25
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "cabinet",
+      "key": "object:cabinet-1c5f41",
+      "label": "Object",
+      "props": {
+        "category": "cabinet",
+        "confidence": 1.0,
+        "description": "dark grey lower kitchen cabinet next to the stove",
+        "detector_label": "Cabinet",
+        "detector_label_correct": "yes",
+        "first_seen": "2026-12-22T00:48:48.520+00:00",
+        "key": "object:cabinet-1c5f41",
+        "last_seen": "2027-01-01T04:31:21.190+00:00",
+        "times_seen": 21,
+        "x": 2.95,
+        "z": 2.96
+      },
+      "sessions": [
+        "run-20261222T004838Z",
+        "run-20261223T044244Z",
+        "run-20261223T051852Z",
+        "run-20261223T154538Z",
+        "run-20270101T005259Z",
+        "run-20270101T031653Z",
+        "run-20270101T034911Z"
+      ]
+    },
+    {
+      "caption": "doorway",
+      "key": "passage:doorway-97d09f",
+      "label": "Passageway",
+      "props": {
+        "category": "doorway",
+        "confidence": 0.9,
+        "description": "doorway opening to the kitchen",
+        "detector_label": "doorway",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:12:16.460+00:00",
+        "key": "passage:doorway-97d09f",
+        "last_seen": "2027-01-01T04:29:41.810+00:00",
+        "times_seen": 10,
+        "x": 2.34,
+        "z": 2.73
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "houseplant",
+      "key": "object:houseplant-40234c",
+      "label": "Object",
+      "props": {
+        "category": "houseplant",
+        "confidence": 0.95,
+        "description": "smaller houseplant on a shelf down the hallway",
+        "detector_label": "HousePlant",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T00:58:21.160+00:00",
+        "key": "object:houseplant-40234c",
+        "last_seen": "2027-01-01T04:29:22.590+00:00",
+        "times_seen": 7,
+        "x": 3.34,
+        "z": -2.03
+      },
+      "sessions": ["run-20270101T005259Z", "run-20270101T034911Z"]
+    },
+    {
+      "caption": "person",
+      "key": "person:a645c3",
+      "label": "Person",
+      "props": {
+        "activity": "",
+        "appearance": "a person",
+        "category": "person",
+        "confidence": 1.0,
+        "description": "a person",
+        "detector_label": "Person",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:12:44.210+00:00",
+        "key": "person:a645c3",
+        "last_seen": "2027-01-01T04:29:02.120+00:00",
+        "posture": "n/a",
+        "times_seen": 54
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "laptop",
+      "key": "object:laptop-06ac0f",
+      "label": "Object",
+      "props": {
+        "category": "laptop",
+        "confidence": 1.0,
+        "description": "dark grey laptop held open",
+        "detector_label": "Cat",
+        "detector_label_correct": "no",
+        "first_seen": "2027-01-01T04:12:16.460+00:00",
+        "key": "object:laptop-06ac0f",
+        "last_seen": "2027-01-01T04:28:11.520+00:00",
+        "times_seen": 18,
+        "x": 1.07,
+        "z": -0.68
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "television",
+      "key": "object:television-fb91b4",
+      "label": "Object",
+      "props": {
+        "category": "television",
+        "confidence": 1.0,
+        "description": "television screen showing crowd image",
+        "detector_label": "Laptop",
+        "detector_label_correct": "no",
+        "first_seen": "2027-01-01T04:15:06.900+00:00",
+        "key": "object:television-fb91b4",
+        "last_seen": "2027-01-01T04:28:02.840+00:00",
+        "times_seen": 28,
+        "x": -0.44,
+        "z": 0.59
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "jacket",
+      "key": "object:jacket-d94011",
+      "label": "Object",
+      "props": {
+        "category": "jacket",
+        "confidence": 0.9,
+        "description": "dark grey jacket or sweater draped over the chair/table",
+        "detector_label": "Blanket",
+        "detector_label_correct": "no",
+        "first_seen": "2027-01-01T04:22:20.980+00:00",
+        "key": "object:jacket-d94011",
+        "last_seen": "2027-01-01T04:27:58.090+00:00",
+        "times_seen": 2,
+        "x": 0.84,
+        "z": 0.48
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "sofa",
+      "key": "object:sofa-aefaf6",
+      "label": "Object",
+      "props": {
+        "category": "sofa",
+        "confidence": 1.0,
+        "description": "close up of the white sofa armrest",
+        "detector_label": "Laptop",
+        "detector_label_correct": "no",
+        "first_seen": "2026-12-02T01:01:23.370+00:00",
+        "key": "object:sofa-aefaf6",
+        "last_seen": "2027-01-01T04:27:33.150+00:00",
+        "times_seen": 18,
+        "x": 2.81,
+        "z": -0.27
+      },
+      "sessions": [
+        "run-20261202T010056Z",
+        "run-20261203T032047Z",
+        "run-20261203T034209Z",
+        "run-20270101T005259Z",
+        "run-20270101T023046Z",
+        "run-20270101T031653Z",
+        "run-20270101T034911Z"
+      ]
+    },
+    {
+      "caption": "shoe",
+      "key": "object:shoe-d177d1",
+      "label": "Object",
+      "props": {
+        "category": "shoe",
+        "confidence": 0.9,
+        "description": "white sock or slipper on person's foot",
+        "detector_label": "Shoe",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:26:44.510+00:00",
+        "key": "object:shoe-d177d1",
+        "last_seen": "2027-01-01T04:26:44.510+00:00",
+        "times_seen": 1,
+        "x": 1.75,
+        "z": -1.15
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "cabinet",
+      "key": "object:tv-stand-d17ecd",
+      "label": "Object",
+      "props": {
+        "category": "cabinet",
+        "confidence": 1.0,
+        "description": "low grey television stand",
+        "detector_label": "Shelf",
+        "detector_label_correct": "no",
+        "first_seen": "2027-01-01T04:15:06.900+00:00",
+        "key": "object:tv-stand-d17ecd",
+        "last_seen": "2027-01-01T04:26:21.230+00:00",
+        "times_seen": 20,
+        "x": -0.99,
+        "z": -0.19
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "television",
+      "key": "object:television-54b991",
+      "label": "Object",
+      "props": {
+        "category": "television",
+        "confidence": 0.8,
+        "description": "bright television screen on a stand in the background",
+        "first_seen": "2027-01-01T04:26:14.930+00:00",
+        "key": "object:television-54b991",
+        "last_seen": "2027-01-01T04:26:14.930+00:00",
+        "times_seen": 1
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "microwave",
+      "key": "object:microwave-e565ba",
+      "label": "Object",
+      "props": {
+        "category": "microwave",
+        "confidence": 1.0,
+        "description": "grey microwave oven mounted under cabinets on the far left",
+        "detector_label": "Microwave",
+        "detector_label_correct": "yes",
+        "first_seen": "2026-12-22T00:48:59.000+00:00",
+        "key": "object:microwave-e565ba",
+        "last_seen": "2027-01-01T04:25:44.370+00:00",
+        "times_seen": 6,
+        "x": 2.5,
+        "z": 0.01
+      },
+      "sessions": ["run-20261222T004838Z", "run-20261223T044244Z", "run-20270101T034911Z"]
+    },
+    {
+      "caption": "cabinet",
+      "key": "object:cabinet-b58a54",
+      "label": "Object",
+      "props": {
+        "category": "cabinet",
+        "confidence": 0.95,
+        "description": "white overhead kitchen cabinets on the back wall",
+        "detector_label": "Cabinet",
+        "detector_label_correct": "yes",
+        "first_seen": "2026-12-23T04:43:00.260+00:00",
+        "key": "object:cabinet-b58a54",
+        "last_seen": "2027-01-01T04:25:44.370+00:00",
+        "times_seen": 3,
+        "x": 3.2,
+        "z": 3.13
+      },
+      "sessions": ["run-20261223T044244Z", "run-20270101T034911Z"]
+    },
+    {
+      "caption": "cabinet",
+      "key": "object:cabinet-6201df",
+      "label": "Object",
+      "props": {
+        "category": "cabinet",
+        "confidence": 1.0,
+        "description": "white upper cabinets and dark grey lower cabinets in the kitchen",
+        "detector_label": "Cabinet",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T02:31:54.120+00:00",
+        "key": "object:cabinet-6201df",
+        "last_seen": "2027-01-01T04:24:52.960+00:00",
+        "times_seen": 11,
+        "x": 3.38,
+        "z": 2.42
+      },
+      "sessions": ["run-20270101T023046Z", "run-20270101T034911Z"]
+    },
+    {
+      "caption": "glass",
+      "key": "object:glass-56ae91",
+      "label": "Object",
+      "props": {
+        "category": "glass",
+        "confidence": 0.9,
+        "description": "small wine glass held by person",
+        "first_seen": "2027-01-01T04:24:14.200+00:00",
+        "key": "object:glass-56ae91",
+        "last_seen": "2027-01-01T04:24:14.200+00:00",
+        "times_seen": 1
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "shoe",
+      "key": "object:shoe-4c9408",
+      "label": "Object",
+      "props": {
+        "category": "shoe",
+        "confidence": 0.9,
+        "description": "grey slipper on the standing person's foot",
+        "detector_label": "Shoe",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:21:58.030+00:00",
+        "key": "object:shoe-4c9408",
+        "last_seen": "2027-01-01T04:23:49.030+00:00",
+        "times_seen": 5,
+        "x": 1.06,
+        "z": 0.11
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "doorway",
+      "key": "passage:opening-dae35d",
+      "label": "Passageway",
+      "props": {
+        "category": "doorway",
+        "confidence": 0.9,
+        "description": "narrow opening leading into the kitchen area",
+        "detector_label": "opening",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:23:43.560+00:00",
+        "key": "passage:opening-dae35d",
+        "last_seen": "2027-01-01T04:23:43.560+00:00",
+        "times_seen": 2,
+        "x": 0.57,
+        "z": 1.21
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "doorway",
+      "key": "passage:opening-c93cc9",
+      "label": "Passageway",
+      "props": {
+        "category": "doorway",
+        "confidence": 0.9,
+        "description": "opening leading towards the next space",
+        "detector_label": "opening",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:22:29.540+00:00",
+        "key": "passage:opening-c93cc9",
+        "last_seen": "2027-01-01T04:22:29.540+00:00",
+        "times_seen": 3,
+        "x": 0.18,
+        "z": -1.48
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "dining table",
+      "key": "object:table-2aeaa1",
+      "label": "Object",
+      "props": {
+        "category": "dining table",
+        "confidence": 0.95,
+        "description": "dark wooden dining table top and legs next to the person",
+        "detector_label": "SideTable",
+        "detector_label_correct": "no",
+        "first_seen": "2026-12-22T00:49:36.210+00:00",
+        "key": "object:table-2aeaa1",
+        "last_seen": "2027-01-01T04:21:58.030+00:00",
+        "times_seen": 8,
+        "x": 1.66,
+        "z": 0.66
+      },
+      "sessions": ["run-20261222T004838Z", "run-20270101T023046Z", "run-20270101T031653Z", "run-20270101T034911Z"]
+    },
+    {
+      "caption": "chair",
+      "key": "object:chair-8bb5e9",
+      "label": "Object",
+      "props": {
+        "category": "chair",
+        "confidence": 1.0,
+        "description": "dark wooden dining chair with a light seat cushion on the left",
+        "detector_label": "Chair",
+        "detector_label_correct": "yes",
+        "first_seen": "2026-12-03T03:42:27.560+00:00",
+        "key": "object:chair-8bb5e9",
+        "last_seen": "2027-01-01T04:21:31.270+00:00",
+        "times_seen": 24,
+        "x": 1.92,
+        "z": 1.3
+      },
+      "sessions": [
+        "run-20261203T034209Z",
+        "run-20270101T005259Z",
+        "run-20270101T023046Z",
+        "run-20270101T031653Z",
+        "run-20270101T034911Z"
+      ]
+    },
+    {
+      "caption": "shoe",
+      "key": "object:shoe-2a80ba",
+      "label": "Object",
+      "props": {
+        "category": "shoe",
+        "confidence": 0.9,
+        "description": "black slipper or shoe on the person's foot",
+        "detector_label": "Bed",
+        "detector_label_correct": "no",
+        "first_seen": "2027-01-01T04:18:01.370+00:00",
+        "key": "object:shoe-2a80ba",
+        "last_seen": "2027-01-01T04:19:40.260+00:00",
+        "times_seen": 7,
+        "x": 2.1,
+        "z": 0.87
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "sink",
+      "key": "object:sink-828dda",
+      "label": "Object",
+      "props": {
+        "category": "sink",
+        "confidence": 0.9,
+        "description": "kitchen sink faucet and basin area on the counter",
+        "detector_label": "Sink",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:19:40.260+00:00",
+        "key": "object:sink-828dda",
+        "last_seen": "2027-01-01T04:19:40.260+00:00",
+        "times_seen": 2,
+        "x": 4.05,
+        "z": 3.28
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "person",
+      "key": "person:4b867f",
+      "label": "Person",
+      "props": {
+        "activity": "",
+        "appearance": "a person",
+        "category": "person",
+        "confidence": 1.0,
+        "description": "a person",
+        "detector_label": "Person",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:12:16.460+00:00",
+        "key": "person:4b867f",
+        "last_seen": "2027-01-01T04:17:41.240+00:00",
+        "posture": "n/a",
+        "times_seen": 29
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "person",
+      "key": "person:311cb6",
+      "label": "Person",
+      "props": {
+        "activity": "",
+        "appearance": "a person",
+        "category": "person",
+        "confidence": 1.0,
+        "description": "a person",
+        "detector_label": "Person",
+        "detector_label_correct": "yes",
+        "first_seen": "2027-01-01T04:12:16.460+00:00",
+        "key": "person:311cb6",
+        "last_seen": "2027-01-01T04:14:39.130+00:00",
+        "posture": "n/a",
+        "times_seen": 29
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "glass",
+      "key": "object:glass-7b302a",
+      "label": "Object",
+      "props": {
+        "category": "glass",
+        "confidence": 1.0,
+        "description": "small glass with dark liquid held by person:b98028",
+        "detector_label": "Bottle",
+        "detector_label_correct": "no",
+        "first_seen": "2027-01-01T04:13:58.360+00:00",
+        "key": "object:glass-7b302a",
+        "last_seen": "2027-01-01T04:14:39.130+00:00",
+        "times_seen": 4,
+        "x": 1.3,
+        "z": -1.56
+      },
+      "sessions": ["run-20270101T034911Z"]
+    },
+    {
+      "caption": "GPTPet",
+      "key": "robot",
+      "label": "Robot",
+      "props": {},
+      "sessions": []
+    }
+  ],
+  "session": "run-20270101T034911Z"
+}

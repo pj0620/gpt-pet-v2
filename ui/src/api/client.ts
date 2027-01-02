@@ -4,6 +4,9 @@ import type {
   CameraResponse,
   ControlAction,
   ImageName,
+  MemoryGraph,
+  MemoryNodeDetail,
+  MemorySessions,
   PacingBody,
   PetState,
   PetStatus,
@@ -60,7 +63,16 @@ export const api = {
   cameraRefresh: () => postJson<CameraResponse>("/api/sim/camera/refresh"),
   cameraMove: (body: CameraMoveBody) => postJson<CameraResponse>("/api/sim/camera/move", body),
   cameraReset: (mode: CameraPreset) => postJson<CameraResponse>("/api/sim/camera/reset", { mode }),
+  // the knowledge-graph memory (gpt_pet.memory.view); the browser never talks to Neo4j itself
+  memorySessions: () => fetchJson<MemorySessions>("/api/memory/sessions"),
+  memoryGraph: (session: string) => fetchJson<MemoryGraph>(`/api/memory/graph?session=${encodeURIComponent(session)}`),
+  memoryNode: (key: string) => fetchJson<MemoryNodeDetail>(`/api/memory/node/${encodeURIComponent(key)}`),
 };
+
+/** A frame of a memory session (`file` is relative to the session folder: `frames/...`). */
+export function memoryFrameUrl(session: string, file: string): string {
+  return `/api/memory/frames/${encodeURIComponent(session)}/${file.split("/").map(encodeURIComponent).join("/")}`;
+}
 
 const IMAGE_FILES: Record<ImageName, string> = {
   camera: "frame.jpg",

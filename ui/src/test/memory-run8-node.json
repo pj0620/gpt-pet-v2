@@ -1,0 +1,421 @@
+{
+  "frames": [
+    {
+      "at": "2027-01-01T04:37:49.600+00:00",
+      "bbox": null,
+      "confidence": 0.9,
+      "detector_label": null,
+      "file": "frames/00373-t67.jpg",
+      "marker": null,
+      "session": "run-20270101T034911Z",
+      "tick": 67
+    },
+    {
+      "at": "2027-01-01T04:37:44.730+00:00",
+      "bbox": null,
+      "confidence": 0.9,
+      "detector_label": null,
+      "file": "frames/00372-t66.jpg",
+      "marker": null,
+      "session": "run-20270101T034911Z",
+      "tick": 66
+    },
+    {
+      "at": "2027-01-01T04:36:39.980+00:00",
+      "bbox": null,
+      "confidence": 1.0,
+      "detector_label": null,
+      "file": "frames/00360-t63.jpg",
+      "marker": null,
+      "session": "run-20270101T034911Z",
+      "tick": 63
+    },
+    {
+      "at": "2027-01-01T04:36:35.540+00:00",
+      "bbox": null,
+      "confidence": 0.98,
+      "detector_label": null,
+      "file": "frames/00359-t62.jpg",
+      "marker": null,
+      "session": "run-20270101T034911Z",
+      "tick": 62
+    },
+    {
+      "at": "2027-01-01T04:36:25.400+00:00",
+      "bbox": null,
+      "confidence": 1.0,
+      "detector_label": null,
+      "file": "frames/00358-t61.jpg",
+      "marker": null,
+      "session": "run-20270101T034911Z",
+      "tick": 61
+    },
+    {
+      "at": "2027-01-01T04:36:06.750+00:00",
+      "bbox": null,
+      "confidence": 0.95,
+      "detector_label": null,
+      "file": "frames/00354-t60.jpg",
+      "marker": null,
+      "session": "run-20270101T034911Z",
+      "tick": 60
+    },
+    {
+      "at": "2027-01-01T04:34:23.630+00:00",
+      "bbox": null,
+      "confidence": 1.0,
+      "detector_label": "Sofa",
+      "file": "frames/00326-t56.jpg",
+      "marker": 2,
+      "session": "run-20270101T034911Z",
+      "tick": 56
+    },
+    {
+      "at": "2027-01-01T04:34:15.210+00:00",
+      "bbox": null,
+      "confidence": 0.99,
+      "detector_label": "Sofa",
+      "file": "frames/00325-t55.jpg",
+      "marker": 1,
+      "session": "run-20270101T034911Z",
+      "tick": 55
+    },
+    {
+      "at": "2027-01-01T04:34:07.270+00:00",
+      "bbox": null,
+      "confidence": 0.95,
+      "detector_label": "Sofa",
+      "file": "frames/00324-t54.jpg",
+      "marker": 1,
+      "session": "run-20270101T034911Z",
+      "tick": 54
+    },
+    {
+      "at": "2027-01-01T04:33:39.820+00:00",
+      "bbox": null,
+      "confidence": 0.95,
+      "detector_label": "Pillow",
+      "file": "frames/00320-t53.jpg",
+      "marker": 2,
+      "session": "run-20270101T034911Z",
+      "tick": 53
+    },
+    {
+      "at": "2027-01-01T04:33:31.450+00:00",
+      "bbox": null,
+      "confidence": 0.95,
+      "detector_label": "Pillow",
+      "file": "frames/00319-t52.jpg",
+      "marker": 1,
+      "session": "run-20270101T034911Z",
+      "tick": 52
+    },
+    {
+      "at": "2027-01-01T04:33:23.860+00:00",
+      "bbox": null,
+      "confidence": 0.95,
+      "detector_label": null,
+      "file": "frames/00318-t51.jpg",
+      "marker": null,
+      "session": "run-20270101T034911Z",
+      "tick": 51
+    }
+  ],
+  "node": {
+    "caption": "sofa",
+    "key": "object:sofa-ae4754",
+    "label": "Object",
+    "props": {
+      "category": "sofa",
+      "confidence": 1.0,
+      "description": "white sectional sofa visible in background room",
+      "detector_label": "Sofa",
+      "detector_label_correct": "yes",
+      "first_seen": "2026-12-22T00:49:36.210+00:00",
+      "key": "object:sofa-ae4754",
+      "last_seen": "2027-01-01T04:37:49.600+00:00",
+      "times_seen": 70,
+      "x": 1.26,
+      "z": -0.89
+    },
+    "sessions": ["run-20261222T004838Z", "run-20270101T023046Z", "run-20270101T031653Z", "run-20270101T034911Z"]
+  },
+  "relations": [
+    {
+      "confidence": 1.0,
+      "first_seen": "2026-12-22T00:49:36.210+00:00",
+      "last_seen": "2027-01-01T04:37:49.600+00:00",
+      "other": "room:living-room",
+      "other_caption": "living room",
+      "other_label": "Room",
+      "outgoing": true,
+      "times": 50,
+      "type": "LOCATED_IN"
+    },
+    {
+      "confidence": 1.0,
+      "first_seen": "2027-01-01T04:28:20.220+00:00",
+      "last_seen": "2027-01-01T04:36:39.980+00:00",
+      "other": "person:c42a47",
+      "other_caption": "person",
+      "other_label": "Person",
+      "outgoing": false,
+      "times": 13,
+      "type": "ON"
+    },
+    {
+      "confidence": 1.0,
+      "first_seen": "2026-12-22T00:49:36.210+00:00",
+      "last_seen": "2027-01-01T04:34:23.630+00:00",
+      "other": "object:pillow-df7d0a",
+      "other_caption": "pillow",
+      "other_label": "Object",
+      "outgoing": false,
+      "times": 15,
+      "type": "ON"
+    },
+    {
+      "confidence": 1.0,
+      "first_seen": "2027-01-01T02:31:10.200+00:00",
+      "last_seen": "2027-01-01T04:34:23.630+00:00",
+      "other": "object:rug-e4eb28",
+      "other_caption": "rug",
+      "other_label": "Object",
+      "outgoing": true,
+      "times": 7,
+      "type": "ON"
+    },
+    {
+      "confidence": 0.9,
+      "first_seen": "2027-01-01T04:12:16.460+00:00",
+      "last_seen": "2027-01-01T04:33:46.750+00:00",
+      "other": "object:rug-e4eb28",
+      "other_caption": "rug",
+      "other_label": "Object",
+      "outgoing": false,
+      "times": 3,
+      "type": "NEAR"
+    },
+    {
+      "confidence": 0.9,
+      "first_seen": "2027-01-01T04:30:58.840+00:00",
+      "last_seen": "2027-01-01T04:33:39.820+00:00",
+      "other": "person:547f04",
+      "other_caption": "person",
+      "other_label": "Person",
+      "outgoing": false,
+      "times": 2,
+      "type": "NEAR"
+    },
+    {
+      "confidence": 0.9,
+      "first_seen": "2027-01-01T04:21:09.440+00:00",
+      "last_seen": "2027-01-01T04:33:06.690+00:00",
+      "other": "person:220dbb",
+      "other_caption": "person",
+      "other_label": "Person",
+      "outgoing": false,
+      "times": 5,
+      "type": "NEAR"
+    },
+    {
+      "confidence": 0.9,
+      "first_seen": "2027-01-01T04:33:06.690+00:00",
+      "last_seen": "2027-01-01T04:33:06.690+00:00",
+      "other": "object:rug-e4eb28",
+      "other_caption": "rug",
+      "other_label": "Object",
+      "outgoing": false,
+      "times": 1,
+      "type": "ON"
+    },
+    {
+      "confidence": 0.95,
+      "first_seen": "2027-01-01T04:32:02.440+00:00",
+      "last_seen": "2027-01-01T04:32:36.700+00:00",
+      "other": "person:592114",
+      "other_caption": "person",
+      "other_label": "Person",
+      "outgoing": false,
+      "times": 2,
+      "type": "ON"
+    },
+    {
+      "confidence": 0.9,
+      "first_seen": "2027-01-01T04:31:26.510+00:00",
+      "last_seen": "2027-01-01T04:31:26.510+00:00",
+      "other": "object:rug-e4eb28",
+      "other_caption": "rug",
+      "other_label": "Object",
+      "outgoing": true,
+      "times": 1,
+      "type": "NEAR"
+    },
+    {
+      "confidence": 0.95,
+      "first_seen": "2027-01-01T04:26:44.510+00:00",
+      "last_seen": "2027-01-01T04:31:26.510+00:00",
+      "other": "person:220dbb",
+      "other_caption": "person",
+      "other_label": "Person",
+      "outgoing": false,
+      "times": 6,
+      "type": "ON"
+    },
+    {
+      "confidence": 0.95,
+      "first_seen": "2027-01-01T04:23:14.740+00:00",
+      "last_seen": "2027-01-01T04:28:11.520+00:00",
+      "other": "person:a645c3",
+      "other_caption": "person",
+      "other_label": "Person",
+      "outgoing": false,
+      "times": 3,
+      "type": "NEAR"
+    },
+    {
+      "confidence": 0.95,
+      "first_seen": "2027-01-01T04:26:44.510+00:00",
+      "last_seen": "2027-01-01T04:26:44.510+00:00",
+      "other": "person:a645c3",
+      "other_caption": "person",
+      "other_label": "Person",
+      "outgoing": false,
+      "times": 1,
+      "type": "ON"
+    },
+    {
+      "confidence": 0.85,
+      "first_seen": "2027-01-01T04:22:58.830+00:00",
+      "last_seen": "2027-01-01T04:22:58.830+00:00",
+      "other": "person:547f04",
+      "other_caption": "person",
+      "other_label": "Person",
+      "outgoing": false,
+      "times": 1,
+      "type": "ON"
+    },
+    {
+      "confidence": 1.0,
+      "first_seen": "2027-01-01T04:12:16.460+00:00",
+      "last_seen": "2027-01-01T04:14:39.130+00:00",
+      "other": "person:311cb6",
+      "other_caption": "person",
+      "other_label": "Person",
+      "outgoing": false,
+      "times": 8,
+      "type": "ON"
+    },
+    {
+      "confidence": 1.0,
+      "first_seen": "2027-01-01T04:12:44.210+00:00",
+      "last_seen": "2027-01-01T04:14:39.130+00:00",
+      "other": "person:b98028",
+      "other_caption": "person",
+      "other_label": "Person",
+      "outgoing": false,
+      "times": 7,
+      "type": "ON"
+    },
+    {
+      "confidence": 1.0,
+      "first_seen": "2027-01-01T04:13:28.830+00:00",
+      "last_seen": "2027-01-01T04:14:39.130+00:00",
+      "other": "person:4b867f",
+      "other_caption": "person",
+      "other_label": "Person",
+      "outgoing": false,
+      "times": 7,
+      "type": "ON"
+    },
+    {
+      "confidence": 1.0,
+      "first_seen": "2027-01-01T02:32:06.220+00:00",
+      "last_seen": "2027-01-01T02:32:27.340+00:00",
+      "other": "person:cd3ce6",
+      "other_caption": "person",
+      "other_label": "Person",
+      "outgoing": false,
+      "times": 2,
+      "type": "ON"
+    },
+    {
+      "confidence": 0.9,
+      "first_seen": "2026-12-22T00:51:35.200+00:00",
+      "last_seen": "2026-12-22T00:51:35.200+00:00",
+      "other": "object:pillow-c3304c",
+      "other_caption": "pillow",
+      "other_label": "Object",
+      "outgoing": false,
+      "times": 1,
+      "type": "ON"
+    },
+    {
+      "confidence": 0.9,
+      "first_seen": "2026-12-22T00:51:35.200+00:00",
+      "last_seen": "2026-12-22T00:51:35.200+00:00",
+      "other": "object:pillow-2f7939",
+      "other_caption": "pillow",
+      "other_label": "Object",
+      "outgoing": false,
+      "times": 1,
+      "type": "ON"
+    },
+    {
+      "confidence": 0.95,
+      "first_seen": "2026-12-22T00:51:35.200+00:00",
+      "last_seen": "2026-12-22T00:51:35.200+00:00",
+      "other": "object:pillow-635053",
+      "other_caption": "pillow",
+      "other_label": "Object",
+      "outgoing": false,
+      "times": 1,
+      "type": "ON"
+    },
+    {
+      "confidence": 0.85,
+      "first_seen": "2026-12-22T00:49:36.210+00:00",
+      "last_seen": "2026-12-22T00:50:02.100+00:00",
+      "other": "object:chair-7f05e2",
+      "other_caption": "chair",
+      "other_label": "Object",
+      "outgoing": false,
+      "times": 2,
+      "type": "NEAR"
+    }
+  ],
+  "steps": [
+    {
+      "at": "2027-01-01T04:32:03.610+00:00",
+      "goal": "a goal",
+      "outcome": "interrupted",
+      "session": "run-20270101T034911Z",
+      "tick": 46,
+      "type": "DROVE_TO"
+    },
+    {
+      "at": "2027-01-01T04:28:34.650+00:00",
+      "goal": "a goal",
+      "outcome": "failed",
+      "session": "run-20270101T034911Z",
+      "tick": 39,
+      "type": "DROVE_TO"
+    },
+    {
+      "at": "2027-01-01T04:26:01.670+00:00",
+      "goal": "a goal",
+      "outcome": "failed",
+      "session": "run-20270101T034911Z",
+      "tick": 33,
+      "type": "DROVE_TO"
+    },
+    {
+      "at": "2027-01-01T04:20:54.660+00:00",
+      "goal": "a goal",
+      "outcome": "succeeded",
+      "session": "run-20270101T034911Z",
+      "tick": 19,
+      "type": "DROVE_TO"
+    }
+  ]
+}

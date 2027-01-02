@@ -5,6 +5,7 @@ import {
   type AttentionStatus,
   type ImageEvent,
   type ImageName,
+  type MemoryEvent,
   type NoticeEvent,
   type PortalEvent,
   type RunStats,
@@ -13,7 +14,17 @@ import {
   type TickEvent,
 } from "@/types/api";
 
-export const PORTAL_EVENT_NAMES = ["adk", "state", "status", "tick", "image", "stats", "notice", "attention"] as const;
+export const PORTAL_EVENT_NAMES = [
+  "adk",
+  "state",
+  "status",
+  "tick",
+  "image",
+  "stats",
+  "notice",
+  "attention",
+  "memory",
+] as const;
 export type PortalEventName = (typeof PORTAL_EVENT_NAMES)[number];
 
 const IMAGE_NAMES: readonly ImageName[] = ["camera", "map", "depth", "free"];
@@ -166,6 +177,22 @@ export function decodeEvent(name: string, data: string, id: string): PortalEvent
     case "attention": {
       const attention = decodeAttention(payload);
       return attention === null ? null : { type: "attention", id, attention };
+    }
+    case "memory": {
+      if (typeof payload.session !== "string" || typeof payload.n !== "number") return null;
+      const event: MemoryEvent = {
+        type: "memory",
+        id,
+        session: payload.session,
+        n: payload.n,
+        steps: Array.isArray(payload.steps) ? payload.steps.filter((s): s is number => typeof s === "number") : [],
+        extracted: payload.extracted === true,
+        skipped: typeof payload.skipped === "string" ? payload.skipped : null,
+        robot_room: typeof payload.robot_room === "string" && payload.robot_room ? payload.robot_room : null,
+        added: Array.isArray(payload.added) ? payload.added.map(String) : [],
+        synced: payload.synced === true,
+      };
+      return event;
     }
     default:
       return null;

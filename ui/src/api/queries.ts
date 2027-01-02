@@ -18,6 +18,11 @@ export const queryKeys = {
   status: ["status"] as const,
   stats: ["stats"] as const,
   settings: ["settings"] as const,
+  /** Everything of the Memory view; a `memory` SSE frame invalidates it all. */
+  memory: ["memory"] as const,
+  memorySessions: ["memory", "sessions"] as const,
+  memoryGraph: (session: string) => ["memory", "graph", session] as const,
+  memoryNode: (key: string) => ["memory", "node", key] as const,
 };
 
 /** Retry slowly while the pet server is down; the SSE stream keeps data fresh once it is up. */
@@ -123,5 +128,36 @@ export function useSetProfile() {
       queryClient.invalidateQueries({ queryKey: queryKeys.status });
       queryClient.invalidateQueries({ queryKey: queryKeys.state });
     },
+  });
+}
+
+export function useMemorySessions(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.memorySessions,
+    queryFn: api.memorySessions,
+    enabled,
+    retry: false,
+    staleTime: 10_000,
+  });
+}
+
+export function useMemoryGraph(session: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.memoryGraph(session),
+    queryFn: () => api.memoryGraph(session),
+    enabled,
+    retry: false,
+    staleTime: 10_000,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useMemoryNode(key: string | null) {
+  return useQuery({
+    queryKey: queryKeys.memoryNode(key ?? ""),
+    queryFn: () => api.memoryNode(key ?? ""),
+    enabled: key !== null,
+    retry: false,
+    staleTime: 10_000,
   });
 }

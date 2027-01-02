@@ -35,7 +35,11 @@ export function useEventStream(url = "/api/events"): ConnectionState {
       if (event.type === "state") queryClient.setQueryData(queryKeys.state, event.state);
       else if (event.type === "status") queryClient.setQueryData(queryKeys.status, event.status);
       else if (event.type === "stats") queryClient.setQueryData(queryKeys.stats, event.stats);
-      else ingest(event);
+      else {
+        ingest(event);
+        // an extraction landed in the graph: the Memory view reads it again
+        if (event.type === "memory") queryClient.invalidateQueries({ queryKey: queryKeys.memory });
+      }
     };
 
     const connect = () => {

@@ -1,12 +1,15 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * Two tiers, no mocks:
+ * Three tiers, no mocks:
  * - default (@smoke): Vite dev server only; the pet is offline and the portal must say so.
  * - PORTAL_LIVE=1 (@live): also starts `gpt-pet serve` (real simulator, real Gemini).
+ * - PORTAL_MEMORY=1 (@memory): also starts `gpt-pet serve --profile real --paused` (no robot
+ *   needed) to read the real knowledge graph; robot run 8 must be in it (`gpt-pet memory sync`).
  * PORTAL_URL=http://localhost:8080 targets the production build served by the pet server.
  */
 const live = process.env.PORTAL_LIVE === "1";
+const memory = process.env.PORTAL_MEMORY === "1";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -16,7 +19,7 @@ export default defineConfig({
   fullyParallel: false,
   retries: 0,
   reporter: "list",
-  grep: live ? undefined : /@smoke/,
+  grep: live ? undefined : memory ? /@memory/ : /@smoke/,
   use: {
     baseURL: process.env.PORTAL_URL ?? "http://localhost:5173",
     trace: "retain-on-failure",
@@ -35,7 +38,21 @@ export default defineConfig({
             stderr: "pipe" as const,
           },
         ]
-      : []),
+      : memory
+        ? [
+            {
+              command: "uv run gpt-pet serve --profile real --paused --no-map-refresh --port 8080",
+              cwd: "../python",
+              url: "http://localhost:8080/api/status",
+              timeout: 120_000,
+              reuseExistingServer: true,
+              // a clean stop, so the pet's memory drops the empty session it started
+              gracefulShutdown: { signal: "SIGINT" as const, timeout: 15_000 },
+              stdout: "pipe" as const,
+              stderr: "pipe" as const,
+            },
+          ]
+        : []),
     {
       command: "bun run dev",
       url: "http://localhost:5173",

@@ -309,6 +309,42 @@ class PeopleSettings(_Strict):
         return self
 
 
+class MemorySettings(_Strict):
+    """`[memory]`: the pet's knowledge-graph memory (`gpt_pet.memory`; gptpet-plans: Knowledge
+    Graph Memory 01_01_2027). Each run is recorded as a session folder (the trace's frames plus
+    `steps.jsonl`); every `extract_every` steps a vision call turns what the pet saw into facts of
+    a fixed ontology (`gpt_pet.memory.ontology`), kept in `memory.jsonl` and written to Neo4j at
+    `graph_url`. Off by default; the portal's Memory view reads the graph whenever `graph_url` is
+    set."""
+
+    enabled: bool = False
+    dir: str = "memory/sessions"
+    """The session folders; relative paths are from the `python/` folder (where `gpt-pet` runs)."""
+    extract_every: int = Field(1, ge=0)
+    """Steps (ticks) per extraction, run in the background; each covers the views of every step
+    since the previous one. 0: none during the run, only afterwards (`gpt-pet memory extract`)."""
+    model: str = ""
+    """The extraction model; empty: the executor's."""
+    reasoning_effort: Literal["", "none", "minimal", "low", "medium", "high"] = "low"
+    """The extraction model's thinking: it reads a few frames and fills in a schema."""
+    image_detail: Literal["", "low", "medium", "high"] = "low"
+    max_frames: int = Field(4, ge=1, le=8)
+    """Frames per extraction at most (new spots, new headings and people first)."""
+    min_confidence: float = Field(0.5, ge=0, le=1)
+    """Things, rooms and relations the model is less sure of than this are not written."""
+    queue_max: int = Field(3, ge=1)
+    """Extractions waiting at most; when the worker falls behind, the oldest waiting is dropped
+    (its steps stay in `steps.jsonl` for `gpt-pet memory extract`)."""
+    drain_s: float = Field(30.0, ge=0)
+    """At stop, finish the waiting extractions for up to this long."""
+    timeout_s: float = Field(60.0, gt=0)
+    """Per extraction call."""
+    graph_url: str = ""
+    """Neo4j's HTTP address (its Query API, e.g. http://127.0.0.1:7474); empty: no graph, only the
+    session folders. The user, password and database come from NEO4J_USERNAME, NEO4J_PASSWORD and
+    NEO4J_DATABASE in `src/gpt_pet/.env`."""
+
+
 class FeatureSettings(_Strict):
     free_camera: bool = False
     """Simulator only: a portal-controlled camera that flies around the room. Needs the
@@ -330,6 +366,7 @@ class Settings(_Strict):
     s1: S1Settings = Field(default_factory=S1Settings)
     people: PeopleSettings = Field(default_factory=PeopleSettings)
     features: FeatureSettings = Field(default_factory=FeatureSettings)
+    memory: MemorySettings = Field(default_factory=MemorySettings)
 
     @field_validator("tool_limits")
     @classmethod
